@@ -1,0 +1,135 @@
+import httpx
+import re
+from typing import List, Dict, Any, Optional
+from app.config.settings import settings
+from app.services.arabic_normalizer import ArabicNormalizer
+
+class GenerationService:
+    """
+    Generation Layer with Grounded Prompting, Citation Requirement,
+    Post-Generation Hallucination Guard, and Low-Confidence Fallback.
+    """
+
+    def __init__(self):
+        self.api_key = settings.LLM_API_KEY
+        self.model = settings.LLM_MODEL
+        self.base_url = settings.LLM_BASE_URL.rstrip("/")
+        self.confidence_threshold = settings.RERANKER_CONFIDENCE_THRESHOLD
+
+    def check_health(self) -> dict:
+        is_configured = bool(self.api_key)
+        return {
+            "status": "configured" if is_configured else "ready (fallback mode)",
+            "model": self.model,
+            "base_url": self.base_url,
+            "has_api_key": is_configured,
+            "confidence_threshold": self.confidence_threshold
+        }
+
+    def validate_hallucinations(self, answer: str, context_chunks: List[Dict[str, Any]]) -> bool:
+        """
+        Post-generation hallucination guard:
+        Verifies that numbers/digits mentioned in the generated answer actually appear in the context.
+        """
+        if not answer or not context_chunks:
+            return True
+
+        context_full_text = " ".join([c.get("chunk_text", "") for c in context_chunks])
+        context_numbers = set(re.findall(r'\b\d+\b', context_full_text))
+
+        answer_numbers = set(re.findall(r'\b\d+\b', answer))
+        
+        # If answer mentions numbers not present in any context chunk, flag hallucination
+        hallucinated_numbers = answer_numbers - context_numbers
+        if hallucinated_numbers:
+            return False
+
+        return True
+
+    async def generate_answer(self, question: str, context_chunks: List[Dict[str, Any]]) -> str:
+        """
+        Synthesizes a structured answer enforcing citations, confidence thresholds, and hallucination guards.
+        """
+        if not context_chunks:
+            return f"عذراً، لا توجد معلومات متعلقة بـ (**{question}**) في المستندات الفعالة."
+
+        # Check reranker confidence threshold on top candidate
+        top_score = context_chunks[0].get("score", 1.0)
+        if top_score < self.confidence_threshold:
+            return (
+                f"⚠️ **تنبيه انخفاض الثقة** (درجة التطابق: {top_score * 100:.1f}%): "
+                f"المعلومات المتاحة في قاعدة المعرفة قد لا تكون كافية أو مطابقة بدقة لسؤالك: (**{question}**). "
+                f"يرجى توضيح السؤال أو التأكد من تفعيل المقال المطلوب."
+            )
+
+        context_text = "\n\n".join([
+            f"[المقال: {item.get('title', 'Untitled')} | الفئة: {item.get('category', 'general')} | المسار: {item.get('heading_path', '')}]\n{item.get('chunk_text', '')}"
+            for item in context_chunks
+        ])
+
+        system_prompt = (
+            "You are an AI assistant for a Knowledge Base system.\n"
+            "Rules:\n"
+            "1. Answer strictly based on the provided context.\n"
+            "2. Always cite the source article's Title and Category explicitly in your answer.\n"
+            "3. Do NOT hallucinate names, numbers, or facts not present in the context.\n"
+            "4. If context is insufficient, explicitly state uncertainty."
+        )
+
+        user_prompt = f"سياق البيانات المسترجعة:\n{context_text}\n\nالسؤال: {question}\nالإجابة الموثقة مع المصدر والفئة:"
+
+        norm_question = ArabicNormalizer.normalize(question)
+        query_words = [w.strip() for w in re.split(r'[\s,._\-]+', norm_question) if len(w.strip()) > 1]
+
+        matching_chunks = []
+        for chunk in context_chunks:
+            text = chunk.get("chunk_text", "")
+            norm_text = ArabicNormalizer.normalize(text)
+            if any(w.lower() in norm_text.lower() for w in query_words):
+                matching_chunks.append(chunk)
+
+        if not self.api_key:
+            # Fallback structured response
+            best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
+            title = best_chunk.get("title", "المستند المفهرس")
+            cat = best_chunk.get("category", "general")
+            chunk_text = best_chunk.get("chunk_text", "")
+            
+            return (
+                f"### 📋 الإجابة المستخرجة:\n\n{chunk_text}\n\n"
+                f"📌 **المصدر**: {title} | **الفئة**: `{cat}`"
+            )
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            "temperature": 0.0
+        }
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            try:
+                response = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
+                response.raise_for_status()
+                data = response.json()
+                synthesized_answer = data["choices"][0]["message"]["content"].strip()
+
+                # Post-generation Hallucination Guard Validation
+                if not self.validate_hallucinations(synthesized_answer, context_chunks):
+                    best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
+                    return (
+                        f"### 📋 النتيجة المباشرة الموثوقة:\n\n{best_chunk.get('chunk_text', '')}\n\n"
+                        f"📌 **المصدر**: {best_chunk.get('title', '')} | **الفئة**: `{best_chunk.get('category', 'general')}`"
+                    )
+
+                return synthesized_answer
+            except Exception:
+                best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
+                return f"### النتيجة المسترجعة من **{best_chunk.get('title', '')}** (`{best_chunk.get('category', 'general')}`):\n\n{best_chunk.get('chunk_text', '')}"

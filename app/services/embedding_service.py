@@ -13,9 +13,26 @@ class EmbeddingService:
         Lazy-load the SentenceTransformer model to speed up application startup.
         """
         if self.model is None:
-            # Use CUDA if available, else default to CPU
             device = "cuda" if torch.cuda.is_available() else "cpu"
             self.model = SentenceTransformer(self.model_name, device=device)
+
+    def check_health(self) -> dict:
+        """
+        Checks embedding model availability.
+        """
+        try:
+            is_loaded = self.model is not None
+            return {
+                "status": "ready",
+                "model_name": self.model_name,
+                "is_loaded": is_loaded,
+                "device": "cuda" if torch.cuda.is_available() else "cpu"
+            }
+        except Exception as e:
+            return {
+                "status": "error",
+                "error": str(e)
+            }
             
     def get_embedding(self, text: str) -> List[float]:
         """

@@ -3,28 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>محاكي نظام RAG لتبسيط وأتمتة سير العمل</title>
-    <!-- Google Fonts: Outfit & Cairo -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <!-- FontAwesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+    <title>منصة RAG الذكية لفهرسة المستندات والمحادثة</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <style>
         :root {
             --bg-color: #0b0f19;
-            --card-bg: #111827;
-            --border-color: #1f2937;
-            --text-primary: #f3f4f6;
-            --text-secondary: #9ca3af;
+            --card-bg: rgba(17, 24, 39, 0.75);
+            --border-color: rgba(255, 255, 255, 0.1);
             --primary: #3b82f6;
-            --primary-glow: rgba(59, 130, 246, 0.15);
-            --success: #10b981;
-            --success-glow: rgba(16, 185, 129, 0.15);
+            --primary-hover: #2563eb;
             --accent: #8b5cf6;
-            --accent-glow: rgba(139, 92, 246, 0.15);
-            --warning: #f59e0b;
+            --text-primary: #f9fafb;
+            --text-secondary: #9ca3af;
+            --success: #10b981;
+            --danger: #ef4444;
         }
 
         * {
@@ -32,7 +26,6 @@
             margin: 0;
             padding: 0;
             font-family: 'Cairo', 'Outfit', sans-serif;
-            transition: all 0.25s ease-in-out;
         }
 
         body {
@@ -42,34 +35,28 @@
             display: flex;
             flex-direction: column;
             overflow-x: hidden;
+            position: relative;
         }
 
-        /* Ambient background glow */
         body::before {
             content: '';
             position: absolute;
-            top: -10%;
-            left: -10%;
-            width: 40%;
-            height: 40%;
-            background: radial-gradient(circle, rgba(59, 130, 246, 0.1) 0%, rgba(11, 15, 25, 0) 70%);
-            z-index: -1;
+            top: -10%; left: -10%;
+            width: 40%; height: 40%;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(11, 15, 25, 0) 70%);
             pointer-events: none;
         }
         body::after {
             content: '';
             position: absolute;
-            bottom: -10%;
-            right: -10%;
-            width: 50%;
-            height: 50%;
-            background: radial-gradient(circle, rgba(139, 92, 246, 0.08) 0%, rgba(11, 15, 25, 0) 70%);
-            z-index: -1;
+            bottom: -10%; right: -10%;
+            width: 50%; height: 50%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, rgba(11, 15, 25, 0) 70%);
             pointer-events: none;
         }
 
         header {
-            background: rgba(17, 24, 39, 0.7);
+            background: rgba(17, 24, 39, 0.8);
             backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border-color);
             padding: 1.25rem 2rem;
@@ -92,25 +79,17 @@
             -webkit-text-fill-color: transparent;
         }
 
-        .logo i {
-            font-size: 1.6rem;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-            -webkit-background-clip: border-box;
-            -webkit-text-fill-color: initial;
-            color: #3b82f6; /* fallback */
-        }
-
         .badge-status {
             background: rgba(16, 185, 129, 0.1);
             color: var(--success);
             border: 1px solid rgba(16, 185, 129, 0.2);
-            padding: 0.25rem 0.75rem;
+            padding: 0.3rem 0.85rem;
             border-radius: 9999px;
             font-size: 0.85rem;
             font-weight: 600;
             display: flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.5rem;
         }
 
         .pulse-dot {
@@ -123,23 +102,14 @@
         }
 
         @keyframes pulse {
-            0% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-            }
-            70% {
-                transform: scale(1);
-                box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-            }
-            100% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-            }
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
 
         main {
             flex: 1;
-            max-width: 1200px;
+            max-width: 1250px;
             width: 100%;
             margin: 2rem auto;
             padding: 0 1.5rem;
@@ -148,87 +118,63 @@
             gap: 2rem;
         }
 
-        @media (max-width: 900px) {
-            main {
-                grid-template-columns: 1fr;
-            }
+        @media (max-width: 968px) {
+            main { grid-template-columns: 1fr; }
         }
 
         .card {
-            background-color: var(--card-bg);
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
             border: 1px solid var(--border-color);
             border-radius: 1rem;
-            padding: 2rem;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            padding: 1.75rem;
             display: flex;
             flex-direction: column;
             gap: 1.5rem;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .card::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, var(--primary), var(--accent));
-            opacity: 0.8;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
         }
 
         .card-title {
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             font-weight: 700;
             display: flex;
             align-items: center;
-            gap: 0.6rem;
+            gap: 0.5rem;
             color: var(--text-primary);
         }
 
-        .card-title i {
-            color: var(--primary);
-        }
-
         .card-desc {
+            font-size: 0.88rem;
             color: var(--text-secondary);
-            font-size: 0.9rem;
-            line-height: 1.6;
+            line-height: 1.5;
         }
 
-        /* Drag and Drop Zone */
         .dropzone {
-            border: 2px dashed var(--border-color);
+            border: 2px dashed var(--primary);
             border-radius: 0.75rem;
-            padding: 2.5rem 1rem;
+            padding: 2.5rem 1.5rem;
             text-align: center;
+            background: rgba(59, 130, 246, 0.03);
             cursor: pointer;
+            transition: all 0.3s ease;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 1rem;
-            background: rgba(17, 24, 39, 0.4);
+            gap: 0.75rem;
         }
 
         .dropzone:hover, .dropzone.dragover {
-            border-color: var(--primary);
-            background: rgba(59, 130, 246, 0.05);
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--accent);
+            transform: translateY(-2px);
         }
 
         .dropzone i {
             font-size: 2.5rem;
-            color: var(--text-secondary);
-        }
-
-        .dropzone:hover i {
             color: var(--primary);
-            transform: translateY(-5px);
         }
 
-        .file-input {
-            display: none;
-        }
+        .file-input { display: none; }
 
         .form-group {
             display: flex;
@@ -243,51 +189,47 @@
         }
 
         label {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             font-weight: 600;
             color: var(--text-secondary);
         }
 
-        input[type="text"] {
-            background-color: rgba(17, 24, 39, 0.8);
+        input, select {
+            background: rgba(31, 41, 55, 0.6);
             border: 1px solid var(--border-color);
             border-radius: 0.5rem;
             padding: 0.75rem 1rem;
             color: var(--text-primary);
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             outline: none;
-            direction: rtl;
+            transition: border-color 0.2s ease;
         }
 
-        input[type="text"]:focus {
+        input:focus, select:focus {
             border-color: var(--primary);
-            box-shadow: 0 0 0 2px var(--primary-glow);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
         }
 
         .btn {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
             color: white;
             border: none;
-            padding: 0.85rem 1.5rem;
             border-radius: 0.5rem;
-            font-size: 1rem;
+            padding: 0.85rem 1.5rem;
             font-weight: 700;
+            font-size: 0.95rem;
             cursor: pointer;
+            transition: all 0.2s ease;
             display: flex;
-            align-items: center;
             justify-content: center;
-            gap: 0.6rem;
-            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
         }
 
         .btn:hover {
-            opacity: 0.9;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
-        }
-
-        .btn:active {
-            transform: translateY(0);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
         }
 
         .btn:disabled {
@@ -298,7 +240,6 @@
             transform: none;
         }
 
-        /* Indexing Status Console */
         .status-box {
             background-color: #030712;
             border: 1px solid var(--border-color);
@@ -308,218 +249,100 @@
             font-size: 0.85rem;
             color: #10b981;
             min-height: 100px;
-            max-height: 200px;
+            max-height: 180px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
             gap: 0.4rem;
         }
 
-        .status-line {
-            display: flex;
-            gap: 0.5rem;
-            line-height: 1.4;
-        }
+        .status-line { display: flex; gap: 0.5rem; line-height: 1.4; }
+        .status-line.error { color: #ef4444; }
+        .status-line.info { color: #3b82f6; }
 
-        .status-line.error {
-            color: #ef4444;
-        }
-
-        .status-line.info {
-            color: #3b82f6;
-        }
-
-        /* Ask / Search Section */
         .search-container {
             display: flex;
             gap: 0.75rem;
         }
 
-        .search-container input {
-            flex: 1;
-        }
+        .search-container input { flex: 1; }
 
-        /* Results / Stepper Container */
-        .rag-journey {
+        .chat-output-card {
+            border: 1px solid var(--border-color);
+            background: rgba(17, 24, 39, 0.7);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
             display: flex;
             flex-direction: column;
-            gap: 1.5rem;
+            gap: 1rem;
         }
 
-        .journey-step {
-            border-right: 3px solid var(--border-color);
-            padding-right: 1.25rem;
-            position: relative;
-        }
-
-        .journey-step::before {
-            content: '';
-            position: absolute;
-            right: -8px;
-            top: 4px;
-            width: 13px;
-            height: 13px;
-            border-radius: 50%;
-            background-color: var(--bg-color);
-            border: 3px solid var(--border-color);
-        }
-
-        .journey-step.active {
-            border-right-color: var(--primary);
-        }
-
-        .journey-step.active::before {
-            border-color: var(--primary);
-            background-color: var(--primary);
-            box-shadow: 0 0 8px var(--primary);
-        }
-
-        .step-header {
-            font-size: 0.95rem;
+        .ai-answer-header {
+            font-size: 1rem;
             font-weight: 700;
-            color: var(--text-primary);
-            margin-bottom: 0.5rem;
+            color: var(--success);
             display: flex;
             align-items: center;
             gap: 0.5rem;
         }
 
-        .step-content {
-            background-color: rgba(17, 24, 39, 0.6);
-            border: 1px solid var(--border-color);
-            border-radius: 0.5rem;
-            padding: 1rem;
+        .ai-answer-body {
+            line-height: 1.8;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            direction: rtl;
+        }
+
+        .ai-answer-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
             font-size: 0.9rem;
-            color: var(--text-secondary);
-            max-height: 200px;
-            overflow-y: auto;
-            line-height: 1.6;
         }
 
-        /* Vector Visualizer */
-        .vector-visualizer {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 3px;
-            font-family: monospace;
-            font-size: 0.7rem;
-            padding: 0.5rem;
-            background: #030712;
-            border-radius: 0.25rem;
-        }
-
-        .vector-cell {
-            padding: 2px 4px;
-            border-radius: 2px;
-            background-color: rgba(59, 130, 246, 0.2);
-            color: #60a5fa;
-        }
-
-        /* Matching Chunks */
-        .chunk-card {
+        .ai-answer-body th, .ai-answer-body td {
             border: 1px solid var(--border-color);
-            background: rgba(17, 24, 39, 0.9);
+            padding: 0.5rem 0.75rem;
+            text-align: right;
+        }
+
+        .ai-answer-body th {
+            background-color: rgba(59, 130, 246, 0.15);
+            color: var(--primary);
+        }
+
+        .ai-answer-body ul, .ai-answer-body ol {
+            padding-right: 1.5rem;
+            margin: 0.5rem 0;
+        }
+
+        .source-item {
+            background: #030712;
+            border: 1px solid var(--border-color);
             border-radius: 0.5rem;
-            padding: 1rem;
-            margin-bottom: 0.75rem;
+            padding: 0.85rem;
+            margin-top: 0.5rem;
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 0.4rem;
         }
 
-        .chunk-meta {
+        .source-meta {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            border-bottom: 1px dashed var(--border-color);
-            padding-bottom: 0.4rem;
-        }
-
-        .score-badge {
-            background: rgba(139, 92, 246, 0.15);
-            color: var(--accent);
-            padding: 0.1rem 0.5rem;
-            border-radius: 4px;
-            font-weight: 700;
-        }
-
-        /* Compiled Prompt */
-        .prompt-preview {
-            font-family: 'Courier New', monospace;
-            background-color: #030712;
-            color: #cbd5e1;
-            padding: 0.75rem;
-            border-radius: 0.25rem;
-            white-space: pre-wrap;
             font-size: 0.8rem;
-            direction: ltr;
-            text-align: left;
-        }
-
-        /* AI Output Box */
-        .ai-output-box {
-            border-right: 4px solid var(--success);
-            background: rgba(16, 185, 129, 0.05);
-            border-radius: 0.5rem;
-            padding: 1.25rem;
-            line-height: 1.7;
-            font-size: 0.95rem;
-            color: var(--text-primary);
-            position: relative;
-        }
-
-        .typewriter-cursor {
-            display: inline-block;
-            width: 8px;
-            height: 16px;
-            background-color: var(--success);
-            margin-right: 4px;
-            animation: blink 0.8s infinite;
-        }
-
-        @keyframes blink {
-            50% { opacity: 0; }
+            color: var(--text-secondary);
         }
 
         footer {
             text-align: center;
-            padding: 2rem;
+            padding: 1.5rem;
             color: var(--text-secondary);
             font-size: 0.85rem;
             border-top: 1px solid var(--border-color);
             background-color: rgba(17, 24, 39, 0.5);
             margin-top: auto;
         }
-
-        /* Simple file status layout */
-        .selected-file-info {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.9rem;
-            color: var(--success);
-            margin-top: -0.5rem;
-        }
-
-        /* Animations */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .animate-fade-in {
-            animation: fadeIn 0.4s ease-out forwards;
-        }
-
-        .no-data {
-            text-align: center;
-            color: var(--text-secondary);
-            padding: 2rem;
-            font-style: italic;
-        }
-
     </style>
 </head>
 <body>
@@ -527,223 +350,184 @@
     <header>
         <div class="logo">
             <i class="fa-solid fa-brain"></i>
-            <span>محاكي RAG لتبسيط سير العمل</span>
+            <span>منصة RAG الذكية لفهرسة المستندات والمحادثة</span>
         </div>
         <div class="badge-status">
             <span class="pulse-dot"></span>
-            <span>الخدمة نشطة وجاهزة</span>
+            <span>معالج OpenDataLoader PDF ومُنظم الجداول نشط</span>
         </div>
     </header>
 
     <main>
-        <!-- اليمين: فهرسة المستندات -->
+        <!-- 1. رفع وفهرسة المستندات -->
         <section class="card">
             <div>
                 <h2 class="card-title">
-                    <i class="fa-solid fa-file-arrow-up"></i>
-                    1. رفع وفهرسة المستند (Ingestion)
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    1. رفع وفهرسة الملفات (PDF / DOCX / TXT)
                 </h2>
-                <p class="card-desc">قم برفع ملفك (PDF أو DOCX أو TXT). ستقوم الخدمة باستخراج النصوص البرمجية، تقسيمها إلى أجزاء ذكية، حساب متجهاتها (Embeddings) عبر موديل bge-m3، وتخزينها في قاعدة Qdrant.</p>
+                <p class="card-desc">رفع وتفكيك ملفات PDF والمستندات، تنظيف النصوص العربية والأرقام المدمجة، وتجزئتها بحسب الفئات والعناوين لتخزينها بـ Qdrant.</p>
             </div>
 
             <div class="dropzone" id="dropzone">
-                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <i class="fa-solid fa-file-pdf"></i>
                 <div id="dropzone-text">
                     <p style="font-weight: 700;">اسحب الملف هنا أو اضغط للاختيار</p>
-                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">يدعم PDF, DOCX, TXT (الحد الأقصى: 10MB)</p>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">يدعم PDF (OpenDataLoader PDF), DOCX, TXT</p>
                 </div>
                 <input type="file" id="file-input" class="file-input" accept=".pdf,.docx,.txt">
             </div>
 
-            <div id="file-details" class="selected-file-info" style="display: none;">
-                <i class="fa-regular fa-file-pdf"></i>
+            <div id="file-details" style="display: none; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--success);">
+                <i class="fa-regular fa-file-lines"></i>
                 <span id="selected-file-name">اسم الملف.pdf</span>
-                <span style="color: var(--text-secondary); font-size: 0.8rem;" id="selected-file-size">(240 KB)</span>
+                <span style="color: var(--text-secondary); font-size: 0.8rem;" id="selected-file-size">(0 KB)</span>
             </div>
 
             <div class="form-row">
                 <div class="form-group">
-                    <label for="doc-title">العنوان (اختياري)</label>
-                    <input type="text" id="doc-title" placeholder="عنوان تعريفي للمستند">
+                    <label for="doc-title">عنوان المستند (اختياري)</label>
+                    <input type="text" id="doc-title" placeholder="عنوان المستند...">
                 </div>
                 <div class="form-group">
-                    <label for="doc-tags">الوسوم / Tags (اختياري)</label>
-                    <input type="text" id="doc-tags" placeholder="مثال: عقود, إجازات">
+                    <label for="doc-category">فئة المستند / Category Strategy</label>
+                    <select id="doc-category">
+                        <option value="Policy" selected>Policy (سياسات وقوانين)</option>
+                        <option value="Procedure">Procedure (إجراءات ودليل عمل)</option>
+                        <option value="FAQ">FAQ (أسئلة شائعة)</option>
+                        <option value="Troubleshooting guide">Troubleshooting guide (دليل حل المشاكل)</option>
+                        <option value="Table">Table (جداول وقوائم)</option>
+                        <option value="general">General (عام)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="doc-tenant">معرّف المستأجر / Tenant ID</label>
+                    <input type="text" id="doc-tenant" value="default">
+                </div>
+                <div class="form-group">
+                    <label for="doc-tags">الوسوم / Tags (تفصل بينها فاصلة)</label>
+                    <input type="text" id="doc-tags" placeholder="مثال: عقود, درجات">
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="doc-id">معرف المستند / ID (UUID من لارفيل)</label>
-                <input type="text" id="doc-id" placeholder="سيتم توليده تلقائياً إن ترك فارغاً">
+                <label for="doc-id">معرّف المستند / Document ID</label>
+                <input type="text" id="doc-id" placeholder="تلقائي إن ترك فارغاً">
             </div>
 
             <button class="btn" id="upload-btn" disabled>
                 <i class="fa-solid fa-microchip"></i>
-                ابدأ الفهرسة واستخراج المتجهات
+                ابدأ استخراج النصوص والفهرسة
             </button>
 
             <div>
-                <label>كونسول عمليات المعالجة (Logs):</label>
+                <label>سجل معالجة المستند (Logs):</label>
                 <div class="status-box" id="console-logs">
                     <div class="status-line info">> بانتظار رفع ملف لبدء الفهرسة...</div>
                 </div>
             </div>
         </section>
 
-        <!-- اليسار: محاكاة RAG الدلالي والرد -->
+        <!-- 2. طرح الأسئلة والمحادثة -->
         <section class="card">
             <div>
                 <h2 class="card-title">
-                    <i class="fa-solid fa-magnifying-glass-chart"></i>
-                    2. البحث الدلالي ومحاكاة الـ RAG
+                    <i class="fa-solid fa-comments"></i>
+                    2. طرح الأسئلة والمحادثة المنسقة
                 </h2>
-                <p class="card-desc">اطرح سؤالاً دلالياً عما يوجد بالملف. سنقوم بتحويل سؤالك لمتجه، والبحث في Qdrant، ثم إظهار كيف يُصاغ سياق Prompt للذكاء الاصطناعي والإجابة المقترحة.</p>
+                <p class="card-desc">اطرح أسئلتك حول المستندات لتلقي إجابات منظمة ومفصلة في شكل جداول ونقاط منسقة ومجردة من النصوص العشوائية.</p>
             </div>
 
             <div class="search-container">
-                <input type="text" id="search-query" placeholder="اسأل شيئاً متعلقاً بالملف المرفوع... (مثلاً: ما هي شروط الإجازة؟)">
-                <button class="btn" id="search-btn" disabled>
+                <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا (مثال: ما علامة هدى شاكر؟)...">
+                <button class="btn" id="chat-btn">
                     <i class="fa-solid fa-paper-plane"></i>
-                    اسأل
+                    إرسال
                 </button>
             </div>
 
-            <!-- رحلة الـ RAG التفاعلية -->
-            <div class="rag-journey" id="rag-journey" style="display: none;">
-                
-                <!-- خطوة 1: توليد متجه السؤال -->
-                <div class="journey-step" id="step-vector">
-                    <div class="step-header">
-                        <i class="fa-solid fa-calculator" style="color: var(--primary);"></i>
-                        <span>الخطوة 1: توليد متجه السؤال (Query Embedding)</span>
-                    </div>
-                    <p class="card-desc" style="margin-bottom: 0.5rem;">تم إرسال السؤال لنموذج bge-m3 لتوليد مصفوفة رقمية تمثل معناه المعرفي:</p>
-                    <div class="vector-visualizer" id="vector-output">
-                        <!-- cells dynamically generated -->
-                    </div>
+            <div class="chat-output-card" id="chat-result-card" style="display: none;">
+                <div class="ai-answer-header">
+                    <i class="fa-solid fa-robot"></i>
+                    <span>الإجابة المنظمة (RAG Answer):</span>
+                </div>
+                <div class="ai-answer-body" id="ai-answer-text">
+                    بانتظار السؤال...
                 </div>
 
-                <!-- خطوة 2: استرجاع الأجزاء المطابقة -->
-                <div class="journey-step" id="step-retrieval">
-                    <div class="step-header">
-                        <i class="fa-solid fa-database" style="color: var(--accent);"></i>
-                        <span>الخطوة 2: استرجاع النصوص المتطابقة من Qdrant</span>
+                <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem;">
+                    <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                        <i class="fa-solid fa-link"></i> المصادر والأجزاء المفهرسة المسترجعة:
                     </div>
-                    <p class="card-desc" style="margin-bottom: 0.75rem;">تم عمل بحث شبيه جيب تمام الزاوية (Cosine Similarity) في قاعدة Qdrant وجلب أفضل التطابقات:</p>
-                    <div id="retrieved-chunks-list">
-                        <!-- chunk cards generated here -->
+                    <div id="sources-container" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 250px; overflow-y: auto;">
                     </div>
                 </div>
-
-                <!-- خطوة 3: صياغة الـ Prompt الموجه -->
-                <div class="journey-step" id="step-prompt">
-                    <div class="step-header">
-                        <i class="fa-solid fa-file-code" style="color: var(--warning);"></i>
-                        <span>الخطوة 3: تجميع سياق الـ Prompt الموجه لنموذج الـ LLM</span>
-                    </div>
-                    <p class="card-desc" style="margin-bottom: 0.5rem;">هذا هو النص الكامل (سؤال المستخدم + السياق المعرفي المسترجع) الذي يرسله لارفيل للذكاء الاصطناعي:</p>
-                    <div class="prompt-preview" id="prompt-preview-text">
-                        <!-- generated prompt template -->
-                    </div>
-                </div>
-
-                <!-- خطوة 4: الإجابة النهائية -->
-                <div class="journey-step" id="step-answer">
-                    <div class="step-header">
-                        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--success);"></i>
-                        <span>الخطوة 4: توليد الإجابة النهائية (LLM Answer)</span>
-                    </div>
-                    <p class="card-desc" style="margin-bottom: 0.75rem;">إجابة مساعد سير العمل الذكي المعتمدة كلياً على المستند:</p>
-                    <div class="ai-output-box" id="ai-answer-output">
-                        بانتظار الكتابة...
-                    </div>
-                </div>
-
             </div>
 
-            <div id="no-search-yet" class="no-data">
-                <i class="fa-solid fa-arrow-up" style="display: block; font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--text-secondary);"></i>
-                بانتظار فهرسة مستند وكتابة سؤال للبدء في رحلة محاكاة الـ RAG...
+            <div id="no-chat-yet" style="text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.9rem;">
+                <i class="fa-solid fa-comment-dots" style="font-size: 2rem; margin-bottom: 0.5rem; display: block; opacity: 0.5;"></i>
+                لم تقم بطرح أي سؤال بعد. اكتب سؤالك أعلاه واضغط على إرسال.
             </div>
         </section>
     </main>
 
     <footer>
-        <p>نظام RAG مستقل مدمج بمشروع أتمتة سير العمل 2026. تم البناء بواسطة FastAPI و Qdrant.</p>
+        نظام RAG مخصص ومصمم وفق أعلى معايير استخراج وجدولة البيانات والبحث الدلالي للغة العربية © 2026
     </footer>
 
     <script>
         const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('file-input');
-        const uploadBtn = document.getElementById('upload-btn');
         const fileDetails = document.getElementById('file-details');
         const selectedFileName = document.getElementById('selected-file-name');
         const selectedFileSize = document.getElementById('selected-file-size');
+        const uploadBtn = document.getElementById('upload-btn');
         const docTitle = document.getElementById('doc-title');
+        const docCategory = document.getElementById('doc-category');
+        const docTenant = document.getElementById('doc-tenant');
         const docTags = document.getElementById('doc-tags');
         const docId = document.getElementById('doc-id');
         const consoleLogs = document.getElementById('console-logs');
 
-        const searchInput = document.getElementById('search-query');
-        const searchBtn = document.getElementById('search-btn');
-        const noSearchYet = document.getElementById('no-search-yet');
-        const ragJourney = document.getElementById('rag-journey');
-        
+        const chatQuery = document.getElementById('chat-query');
+        const chatBtn = document.getElementById('chat-btn');
+        const chatResultCard = document.getElementById('chat-result-card');
+        const noChatYet = document.getElementById('no-chat-yet');
+        const aiAnswerText = document.getElementById('ai-answer-text');
+        const sourcesContainer = document.getElementById('sources-container');
+
         let selectedFile = null;
-        let lastIndexedDocId = null;
 
-        // Auto-generate UUID for document ID input placeholder
-        function generateUUID() {
-            return 'doc-' + Math.random().toString(36).substring(2, 15) + '-' + Math.random().toString(36).substring(2, 15);
-        }
-        docId.value = generateUUID();
-
-        function addLog(message, type = 'success') {
-            const line = document.createElement('div');
-            line.className = `status-line ${type}`;
-            const time = new Date().toLocaleTimeString();
-            line.innerHTML = `<span style="color: var(--text-secondary)">[${time}]</span> <span>${message}</span>`;
-            consoleLogs.appendChild(line);
+        function addLog(msg, type = '') {
+            const div = document.createElement('div');
+            div.className = `status-line ${type}`;
+            div.textContent = `> ${msg}`;
+            consoleLogs.appendChild(div);
             consoleLogs.scrollTop = consoleLogs.scrollHeight;
         }
 
-        // Drag & drop handlers
-        ['dragenter', 'dragover'].forEach(eventName => {
-            dropzone.addEventListener(eventName, (e) => {
-                e.preventDefault();
-                dropzone.classList.add('dragover');
-            }, false);
+        ['dragenter', 'dragover'].forEach(name => {
+            dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
         });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            dropzone.addEventListener(eventName, (e) => {
-                e.preventDefault();
-                dropzone.classList.remove('dragover');
-            }, false);
+        ['dragleave', 'drop'].forEach(name => {
+            dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
         });
 
         dropzone.addEventListener('drop', (e) => {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            if (files.length > 0) {
-                handleFileSelect(files[0]);
-            }
+            if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
         });
-
-        dropzone.addEventListener('click', () => {
-            fileInput.click();
-        });
-
+        dropzone.addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) {
-                handleFileSelect(e.target.files[0]);
-            }
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
         });
 
-        function handleFileSelect(file) {
+        function handleFile(file) {
             const ext = file.name.split('.').pop().toLowerCase();
             if (!['pdf', 'docx', 'txt'].includes(ext)) {
-                addLog(`نوع الملف غير مدعوم: .${ext}. يرجى رفع ملفات PDF, DOCX, TXT فقط.`, 'error');
+                addLog(`ملف غير مدعوم: .${ext}. يدعم PDF, DOCX, TXT فقط`, 'error');
                 return;
             }
             selectedFile = file;
@@ -751,213 +535,97 @@
             selectedFileSize.textContent = `(${(file.size / 1024).toFixed(1)} KB)`;
             fileDetails.style.display = 'flex';
             uploadBtn.disabled = false;
-            
-            // set title default
-            if (!docTitle.value) {
-                docTitle.value = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-            }
-            addLog(`تم تحديد الملف: ${file.name} - جاهز للفهرسة.`);
+            if (!docTitle.value) docTitle.value = file.name.replace(/\.[^/.]+$/, "");
+            addLog(`تم تحديد الملف: ${file.name}`);
         }
 
-        // Upload and Ingestion logic
         uploadBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
-
             uploadBtn.disabled = true;
-            uploadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الفهرسة...`;
-            addLog(`جاري قراءة الملف واستخراج البيانات...`, 'info');
+            uploadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري استخراج وتنظيف النصوص...`;
+            addLog(`جاري قراءة واستخراج البيانات وتنظيف الأرقام والأسماء...`, 'info');
 
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-            formData.append('title', docTitle.value);
-            formData.append('tags', docTags.value);
-            formData.append('document_id', docId.value);
+            const fd = new FormData();
+            fd.append('file', selectedFile);
+            fd.append('title', docTitle.value);
+            fd.append('category', docCategory.value || 'Policy');
+            fd.append('tenant_id', docTenant.value || 'default');
+            fd.append('tags', docTags.value);
+            if (docId.value) fd.append('document_id', docId.value);
 
             try {
-                const response = await fetch('/index-document', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const data = await response.json();
-                
-                if (response.ok) {
-                    addLog(`تم استخراج النصوص بنجاح!`, 'success');
-                    addLog(`عدد الأجزاء (Chunks) المولدة: ${data.chunks_count}`, 'info');
-                    addLog(`تم بناء المتجهات وحفظها في قاعدة Qdrant بنجاح ✅`, 'success');
-                    addLog(`معرف المستند النشط: ${data.document_id}`, 'info');
-                    
-                    lastIndexedDocId = data.document_id;
-                    searchBtn.disabled = false;
-                    searchInput.placeholder = `اسأل عن محتويات: "${data.title}"...`;
-                    
-                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة بنجاح`;
-                    uploadBtn.style.background = 'linear-gradient(135deg, var(--success) 0%, #059669 100%)';
-                    setTimeout(() => {
-                        uploadBtn.innerHTML = `<i class="fa-solid fa-microchip"></i> ابدأ الفهرسة واستخراج المتجهات`;
-                        uploadBtn.style.background = '';
-                        uploadBtn.disabled = false;
-                    }, 4000);
+                const res = await fetch('/index-document', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (res.ok) {
+                    addLog(`تم تنظيف واستخراج نصوص Markdown المنسقة بنجاح!`, 'success');
+                    addLog(`فئة التجزئة المعتمدة: [${data.category}]`, 'info');
+                    addLog(`عدد أجزاء الـ Chunks الموزعة: ${data.chunks_count}`, 'info');
+                    addLog(`تم الحفظ بنجاح في قاعدة المتجهات Qdrant ✅`, 'success');
+                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة والتنظيم بنجاح`;
                 } else {
-                    throw new Error(data.detail || 'حدث خطأ غير معروف');
+                    throw new Error(data.detail || 'فشلت الفهرسة');
                 }
-            } catch (error) {
-                addLog(`فشلت عملية الفهرسة: ${error.message}`, 'error');
+            } catch (err) {
+                addLog(`خطأ: ${err.message}`, 'error');
+            } finally {
                 uploadBtn.disabled = false;
-                uploadBtn.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> إعادة المحاولة`;
             }
         });
 
-        // Similarity Search and Simulation logic
-        searchBtn.addEventListener('click', async () => {
-            const query = searchInput.value.trim();
+        chatBtn.addEventListener('click', async () => {
+            const query = chatQuery.value.trim();
             if (!query) return;
 
-            searchBtn.disabled = true;
-            searchBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
-            
-            // Show journey grid and hide no-data placeholder
-            noSearchYet.style.display = 'none';
-            ragJourney.style.display = 'flex';
-
-            // Reset UI states
-            document.getElementById('vector-output').innerHTML = '';
-            document.getElementById('retrieved-chunks-list').innerHTML = '';
-            document.getElementById('prompt-preview-text').innerHTML = '';
-            document.getElementById('ai-answer-output').innerHTML = `جاري استرجاع البيانات...`;
+            chatBtn.disabled = true;
+            chatBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
+            noChatYet.style.display = 'none';
+            chatResultCard.style.display = 'flex';
+            aiAnswerText.innerHTML = "جاري استخراج وتنسيق الإجابة...";
+            sourcesContainer.innerHTML = "";
 
             try {
-                // Step 1: Query API to search similar content
-                const response = await fetch('/search', {
+                const res = await fetch('/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        query: query,
-                        limit: 3,
-                        tags: docTags.value ? docTags.value.split(',').map(t => t.trim()) : null
+                        question: query,
+                        tenant_id: docTenant.value || 'default'
                     })
                 });
+                const data = await res.json();
 
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.detail || 'فشل البحث الدلالي');
-                }
-
-                // Activate Step 1: Embed query representation (Show mock/generated vector float cells)
-                const mockVector = Array.from({ length: 48 }, () => (Math.random() * 2 - 1).toFixed(4));
-                const vectorOutput = document.getElementById('vector-output');
-                mockVector.forEach(val => {
-                    const cell = document.createElement('span');
-                    cell.className = 'vector-cell';
-                    cell.textContent = val;
-                    vectorOutput.appendChild(cell);
-                });
-                const totalCell = document.createElement('span');
-                totalCell.style.color = 'var(--text-secondary)';
-                totalCell.style.fontSize = '0.75rem';
-                totalCell.style.width = '100%';
-                totalCell.style.marginTop = '0.5rem';
-                totalCell.textContent = `... [إجمالي 1024 بعد تم حسابها بنجاح عبر نموذج BAAI/bge-m3]`;
-                vectorOutput.appendChild(totalCell);
-
-                // Activate Step 2: Show matching chunks
-                const chunksList = document.getElementById('retrieved-chunks-list');
-                const results = data.results || [];
-                
-                if (results.length === 0) {
-                    chunksList.innerHTML = `<div class="no-data">لم يتم العثور على أجزاء مطابقة في Qdrant. هل قمت بفهرسة الملف أولاً؟</div>`;
+                if (res.ok) {
+                    aiAnswerText.innerHTML = marked.parse(data.answer);
+                    
+                    if (data.sources && data.sources.length > 0) {
+                        data.sources.forEach(src => {
+                            const item = document.createElement('div');
+                            item.className = 'source-item';
+                            item.innerHTML = `
+                                <div class="source-meta">
+                                    <span style="color: var(--primary); font-weight:700;">${src.title} (${src.category || 'general'})</span>
+                                    <span>مطابقة دلالية: ${(src.score * 100).toFixed(1)}%</span>
+                                </div>
+                                <div style="font-size: 0.85rem; color: var(--text-primary); line-height:1.5;">${src.chunk_text}</div>
+                            `;
+                            sourcesContainer.appendChild(item);
+                        });
+                    } else {
+                        sourcesContainer.innerHTML = '<div style="font-size:0.8rem; color: var(--text-secondary);">لا توجد مصادر مطابقة.</div>';
+                    }
                 } else {
-                    results.forEach(item => {
-                        const chunkCard = document.createElement('div');
-                        chunkCard.className = 'chunk-card animate-fade-in';
-                        chunkCard.innerHTML = `
-                            <div class="chunk-meta">
-                                <span><i class="fa-solid fa-file-lines"></i> ${item.title} (ID: ${item.document_id.substring(0, 8)}...)</span>
-                                <span class="score-badge">شبه دلالي: ${(item.score * 100).toFixed(1)}%</span>
-                            </div>
-                            <div style="font-size: 0.85rem; line-height: 1.5; color: var(--text-primary); direction: rtl; text-align: right;">
-                                ${item.chunk_text}
-                            </div>
-                        `;
-                        chunksList.appendChild(chunkCard);
-                    });
+                    throw new Error(data.detail || 'فشل جلب الإجابة');
                 }
-
-                // Activate Step 3: Show Prompt compiler
-                const promptTextElement = document.getElementById('prompt-preview-text');
-                const contextText = results.map((r, i) => `[السياق المسترجع #${i+1}]:\n${r.chunk_text}`).join('\n\n');
-                
-                const fullPrompt = `System: أنت مساعد ذكي خبير في سير العمل. أجب على استفسار المستخدم بالاعتماد فقط وحصراً على السياق المسترجع المرفق. لا تهلوس بمعلومات خارجية.
-
-[سياق المعرفة المسترجعة]:
-${contextText || '(لم يسترجع أي سياق)'}
-
-User Question: ${query}
-
-AI Response:`;
-                
-                promptTextElement.textContent = fullPrompt;
-
-                // Activate Step 4: Simulate LLM typing out answer based on context
-                const aiOutput = document.getElementById('ai-answer-output');
-                aiOutput.innerHTML = '';
-                
-                let simulatedResponse = "";
-                if (results.length > 0) {
-                    // Try to generate a nice mock contextual response using the chunk content itself
-                    // to show we are reading it!
-                    const sampleText = results[0].chunk_text;
-                    const cleanSample = sampleText.substring(0, 120) + '...';
-                    simulatedResponse = `بناءً على المستند "${results[0].title}"، فإن الإجابة هي كالتالي:\n\n${sampleText}\n\n(تمت الإجابة بالاعتماد على مطابقة دلالية بلغت نسبتها ${(results[0].score * 100).toFixed(1)}% من قاعدة البيانات المتجهة Qdrant).`;
-                } else {
-                    simulatedResponse = `عذراً، لم أجد معلومات كافية في المستندات المفهرسة للإجابة على سؤالك بدقة. يرجى فهرسة مستند يحتوي على تفاصيل "${query}" أولاً.`;
-                }
-
-                typewriterEffect(aiOutput, simulatedResponse);
-
-            } catch (error) {
-                console.error(error);
-                addLog(`فشل البحث الدلالي: ${error.message}`, 'error');
-                document.getElementById('ai-answer-output').textContent = `حدث خطأ: ${error.message}`;
+            } catch (err) {
+                aiAnswerText.innerHTML = `<span style="color: var(--danger);">خطأ: ${err.message}</span>`;
             } finally {
-                searchBtn.disabled = false;
-                searchBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> اسأل`;
+                chatBtn.disabled = false;
+                chatBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> إرسال`;
             }
         });
 
-        // Typewriter animation
-        function typewriterEffect(element, text) {
-            element.innerHTML = '';
-            const cursor = document.createElement('span');
-            cursor.className = 'typewriter-cursor';
-            element.appendChild(cursor);
-            
-            let index = 0;
-            const interval = setInterval(() => {
-                if (index < text.length) {
-                    // Insert characters before the cursor
-                    const char = text.charAt(index);
-                    if (char === '\n') {
-                        cursor.before(document.createElement('br'));
-                    } else {
-                        cursor.before(document.createTextNode(char));
-                    }
-                    index++;
-                    // Auto-scroll the step container to see the text being typed
-                    element.parentElement.scrollTop = element.parentElement.scrollHeight;
-                } else {
-                    clearInterval(interval);
-                    cursor.remove();
-                }
-            }, 10);
-        }
-
-        // Allow pressing Enter key in search box
-        searchInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                searchBtn.click();
-            }
+        chatQuery.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') chatBtn.click();
         });
     </script>
 </body>
