@@ -7,7 +7,8 @@ from app.services.arabic_normalizer import ArabicNormalizer
 class GenerationService:
     """
     Generation Layer with Grounded Prompting, Citation Requirement,
-    Post-Generation Hallucination Guard, and Low-Confidence Fallback.
+    Post-Generation Hallucination Guard, Low-Confidence Fallback, 
+    and Concise Direct Answer Synthesizer.
     """
 
     def __init__(self):
@@ -19,7 +20,7 @@ class GenerationService:
     def check_health(self) -> dict:
         is_configured = bool(self.api_key)
         return {
-            "status": "configured" if is_configured else "ready (fallback mode)",
+            "status": "configured" if is_configured else "ready (built-in concise synthesizer mode)",
             "model": self.model,
             "base_url": self.base_url,
             "has_api_key": is_configured,
@@ -36,19 +37,54 @@ class GenerationService:
 
         context_full_text = " ".join([c.get("chunk_text", "") for c in context_chunks])
         context_numbers = set(re.findall(r'\b\d+\b', context_full_text))
-
         answer_numbers = set(re.findall(r'\b\d+\b', answer))
         
-        # If answer mentions numbers not present in any context chunk, flag hallucination
         hallucinated_numbers = answer_numbers - context_numbers
         if hallucinated_numbers:
             return False
 
         return True
 
+    def _extract_concise_direct_answer(self, question: str, chunk_text: str) -> str:
+        """
+        Extracts the precise Key-Value sentence or matching line 
+        avoiding raw un-synthesized chunk dumps.
+        """
+        lines = [l.strip() for l in chunk_text.split('\n') if l.strip()]
+        candidates = []
+        for line in lines:
+            if ":" in line and not line.startswith("<!--"):
+                parts = re.split(r'(?=\b[A-Z\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s&]{1,20}:)', line)
+                candidates.extend([p.strip() for p in parts if p.strip()])
+            else:
+                candidates.append(line)
+
+        norm_q = ArabicNormalizer.normalize(question).lower()
+        q_words = set(re.findall(r'\w+', norm_q))
+
+        best_candidate = ""
+        best_score = 0
+
+        for cand in candidates:
+            norm_c = ArabicNormalizer.normalize(cand).lower()
+            c_words = set(re.findall(r'\w+', norm_c))
+            overlap = len(q_words.intersection(c_words))
+            if overlap > best_score:
+                best_score = overlap
+                best_candidate = cand
+
+        if best_candidate and best_score > 0:
+            if ":" in best_candidate:
+                parts = best_candidate.split(":", 1)
+                lbl = parts[0].strip()
+                val = parts[1].strip()
+                return f"**{val}** ({lbl})"
+            return best_candidate
+        return chunk_text
+
     async def generate_answer(self, question: str, context_chunks: List[Dict[str, Any]]) -> str:
         """
-        Synthesizes a structured answer enforcing citations, confidence thresholds, and hallucination guards.
+        Synthesizes a structured, concise answer enforcing citations, confidence thresholds, and hallucination guards.
         """
         if not context_chunks:
             return f"عذراً، لا توجد معلومات متعلقة بـ (**{question}**) في المستندات الفعالة."
@@ -58,8 +94,8 @@ class GenerationService:
         if top_score < self.confidence_threshold:
             return (
                 f"⚠️ **تنبيه انخفاض الثقة** (درجة التطابق: {top_score * 100:.1f}%): "
-                f"المعلومات المتاحة في قاعدة المعرفة قد لا تكون كافية أو مطابقة بدقة لسؤالك: (**{question}**). "
-                f"يرجى توضيح السؤال أو التأكد من تفعيل المقال المطلوب."
+                f"المعلومات المتاحة قد لا تكون كافية لسؤالك: (**{question}**). "
+                f"يرجى توضيح السؤال أو التأكد من تفعيل المستند المطلوب."
             )
 
         context_text = "\n\n".join([
@@ -70,13 +106,13 @@ class GenerationService:
         system_prompt = (
             "You are an AI assistant for a Knowledge Base system.\n"
             "Rules:\n"
-            "1. Answer strictly based on the provided context.\n"
-            "2. Always cite the source article's Title and Category explicitly in your answer.\n"
-            "3. Do NOT hallucinate names, numbers, or facts not present in the context.\n"
-            "4. If context is insufficient, explicitly state uncertainty."
+            "1. Answer concisely and directly in 1 short sentence based strictly on the provided context.\n"
+            "2. Do NOT output raw un-synthesized chunks or full document dumps.\n"
+            "3. Always cite the source article Title and Category.\n"
+            "4. Do NOT hallucinate names or numbers not present in the context."
         )
 
-        user_prompt = f"سياق البيانات المسترجعة:\n{context_text}\n\nالسؤال: {question}\nالإجابة الموثقة مع المصدر والفئة:"
+        user_prompt = f"سياق البيانات المسترجعة:\n{context_text}\n\nالسؤال: {question}\nالإجابة المنسقة والمختصرة المباشرة:"
 
         norm_question = ArabicNormalizer.normalize(question)
         query_words = [w.strip() for w in re.split(r'[\s,._\-]+', norm_question) if len(w.strip()) > 1]
@@ -88,15 +124,16 @@ class GenerationService:
             if any(w.lower() in norm_text.lower() for w in query_words):
                 matching_chunks.append(chunk)
 
+        best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
+        title = best_chunk.get("title", "المستند المفهرس")
+        cat = best_chunk.get("category", "general")
+        chunk_text = best_chunk.get("chunk_text", "")
+
         if not self.api_key:
-            # Fallback structured response
-            best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
-            title = best_chunk.get("title", "المستند المفهرس")
-            cat = best_chunk.get("category", "general")
-            chunk_text = best_chunk.get("chunk_text", "")
-            
+            # Fallback concise direct answer extractor
+            concise_ans = self._extract_concise_direct_answer(question, chunk_text)
             return (
-                f"### 📋 الإجابة المستخرجة:\n\n{chunk_text}\n\n"
+                f"### 🎯 الإجابة المباشرة:\n**{concise_ans}**\n\n"
                 f"📌 **المصدر**: {title} | **الفئة**: `{cat}`"
             )
 
@@ -121,15 +158,11 @@ class GenerationService:
                 data = response.json()
                 synthesized_answer = data["choices"][0]["message"]["content"].strip()
 
-                # Post-generation Hallucination Guard Validation
                 if not self.validate_hallucinations(synthesized_answer, context_chunks):
-                    best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
-                    return (
-                        f"### 📋 النتيجة المباشرة الموثوقة:\n\n{best_chunk.get('chunk_text', '')}\n\n"
-                        f"📌 **المصدر**: {best_chunk.get('title', '')} | **الفئة**: `{best_chunk.get('category', 'general')}`"
-                    )
+                    concise_ans = self._extract_concise_direct_answer(question, chunk_text)
+                    return f"### 🎯 الإجابة المباشرة:\n**{concise_ans}**\n\n📌 **المصدر**: {title} | **الفئة**: `{cat}`"
 
                 return synthesized_answer
             except Exception:
-                best_chunk = matching_chunks[0] if matching_chunks else context_chunks[0]
-                return f"### النتيجة المسترجعة من **{best_chunk.get('title', '')}** (`{best_chunk.get('category', 'general')}`):\n\n{best_chunk.get('chunk_text', '')}"
+                concise_ans = self._extract_concise_direct_answer(question, chunk_text)
+                return f"### 🎯 الإجابة المباشرة:\n**{concise_ans}**\n\n📌 **المصدر**: {title} | **الفئة**: `{cat}`"

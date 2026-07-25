@@ -73,6 +73,10 @@ class DocumentExtractor:
         if not text:
             return ""
 
+        # 0. Strip control characters (\x00-\x1F, \x7F, \x7f) & zero-width spaces
+        text = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ' ', text)
+        text = text.replace('\x7f', ' ').replace('\u200b', '').replace('\u200e', '').replace('\u200f', '')
+
         # 1. Broken word / hyphenation repair
         text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', text)
 

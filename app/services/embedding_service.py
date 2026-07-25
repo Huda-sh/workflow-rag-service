@@ -1,7 +1,10 @@
 from sentence_transformers import SentenceTransformer
 import torch
+import logging
 from app.config.settings import settings
 from typing import List
+
+logger = logging.getLogger("embedding_service")
 
 class EmbeddingService:
     def __init__(self, model_name: str = None):
@@ -10,11 +13,24 @@ class EmbeddingService:
         
     def _load_model(self):
         """
-        Lazy-load the SentenceTransformer model to speed up application startup.
+        Lazy-load the SentenceTransformer model with fallback chain.
         """
         if self.model is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-            self.model = SentenceTransformer(self.model_name, device=device)
+            try:
+                logger.info(f"Loading embedding model '{self.model_name}' on {device}...")
+                self.model = SentenceTransformer(self.model_name, device=device, trust_remote_code=True)
+            except Exception as primary_err:
+                logger.warning(f"Primary model '{self.model_name}' failed to load: {primary_err}. Trying fallback 'BAAI/bge-m3'...")
+                try:
+                    fallback_name = "BAAI/bge-m3"
+                    self.model_name = fallback_name
+                    self.model = SentenceTransformer(fallback_name, device=device)
+                except Exception as fallback_err:
+                    logger.warning(f"Fallback 'BAAI/bge-m3' failed: {fallback_err}. Loading standard 'sentence-transformers/all-MiniLM-L6-v2'...")
+                    default_name = "sentence-transformers/all-MiniLM-L6-v2"
+                    self.model_name = default_name
+                    self.model = SentenceTransformer(default_name, device=device)
 
     def check_health(self) -> dict:
         """
