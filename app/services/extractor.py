@@ -84,43 +84,7 @@ class DocumentExtractor:
         text = re.sub(r'(?i)(?:page|صفحة)\s+\d+\s+(?:of|من)\s+\d+', '', text)
         text = re.sub(r'<!-- Page \d+ -->', '', text)
 
-        # 3. Concatenated student records / tabular line detector (e.g. 52713 هدى شاكرفراس 2424)
-        record_matches = re.findall(r'(\b\d{4,6}\b\s+[\u0600-\u06FF\s\d]+?)(?=\s*\b\d{4,6}\b|\s*$)', text)
-
-        if len(record_matches) >= 3:
-            structured_sections = []
-            for rec in record_matches:
-                rec = rec.strip()
-                id_match = re.match(r'^(\d{4,6})', rec)
-                student_id = id_match.group(1) if id_match else ""
-                body = rec[len(student_id):].strip()
-
-                mark = ""
-                mark_match = re.search(r'(\d{1,2})\1$|(\d{1,2})$', body)
-                if mark_match:
-                    mark = mark_match.group(1) or mark_match.group(2)
-                    name_father = body[:mark_match.start()].strip()
-                else:
-                    name_father = body
-
-                clean_name = re.sub(r'[ \t]+', ' ', name_father).strip()
-                if not clean_name:
-                    continue
-
-                structured_sections.append(
-                    f"### 👤 قيد طالب: {clean_name}\n"
-                    f"- **الرقم الإمتحاني**: {student_id}\n"
-                    f"- **اسم الطالب والمعلومات**: {clean_name}\n"
-                    f"- **العلامة**: {mark if mark else 'غير مدخلة'}\n"
-                    f"\n| الرقم الإمتحاني | اسم الطالب والقيد | العلامة |\n"
-                    f"| --- | --- | --- |\n"
-                    f"| {student_id} | {clean_name} | {mark if mark else '-'}"
-                )
-
-            if structured_sections:
-                return "\n\n".join(structured_sections)
-
-        # 4. Standard text cleaning & BiDi space separation
+        # 3. Standard text cleaning & BiDi space separation
         text = re.sub(r'\b(\d{2})\1\b', r'\1', text)
         text = re.sub(r'(\d+)([\u0600-\u06FF])', r'\1 \2', text)
         text = re.sub(r'([\u0600-\u06FF])(\d+)', r'\1 \2', text)
