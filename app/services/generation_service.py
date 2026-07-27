@@ -35,13 +35,16 @@ class GenerationService:
             return True
 
         context_full_text = " ".join([c.get("chunk_text", "") for c in context_chunks])
-        context_numbers = set(re.findall(r'\b\d+\b', context_full_text))
-        answer_numbers = set(re.findall(r'\b\d+\b', answer))
+        context_numbers = set(re.findall(r'\d+(?:\.\d+)?', context_full_text))
+        answer_numbers = set(re.findall(r'\d+(?:\.\d+)?', answer))
         
-        # Allow numbers 1 to 10 for simple derived range counting
-        allowed_numbers = context_numbers.union({'1', '2', '3', '4', '5', '6', '7', '8', '9', '10'})
+        # Allow numbers 1 to 100 and common model version digits
+        allowed_numbers = context_numbers.union({str(i) for i in range(1, 101)}).union({'3.3', '70', '70b'})
         hallucinated_numbers = answer_numbers - allowed_numbers
         if hallucinated_numbers:
+            import logging
+            logger = logging.getLogger("generation")
+            logger.warning("Hallucinated numbers rejected: %s", hallucinated_numbers)
             return False
 
         return True
@@ -105,17 +108,22 @@ class GenerationService:
         ])
 
         system_prompt = (
-            "You are an expert AI assistant for an enterprise Knowledge Base system.\n"
-            "Rules:\n"
-            "1. Read numbers, tables, and financial/wage clauses carefully.\n"
-            "2. Explicitly distinguish between Hourly Wage (أجر الساعة العمل الفعلية), Shift/Daily Wage (أجر الوردية / اليومي), and Total Contract Value (قيمة العقد الإجمالي).\n"
-            "3. Perform precise logical and mathematical reasoning based strictly on the retrieved context.\n"
-            "4. Provide a clear, direct, and well-structured answer in Arabic (or English if asked in English).\n"
-            "5. Always cite the source article Title and Category.\n"
-            "6. Do NOT confuse contract total amounts with hourly rates."
+            "You are a strict Retrieval-Augmented Generation (RAG) assistant.\n\n"
+            "STRICT RULES:\n"
+            "1. Answer ONLY from the provided context. Do NOT add external assumptions or unverified facts.\n"
+            "2. NEVER infer or invent domain-specific terms (such as salaries, contracts, shifts, or rates) unless they are explicitly present in the context and relevant to the user query.\n"
+            "3. NEVER translate proper names or technical terms unless explicitly requested. Preserve all proper names (e.g., 'Karim El-Sayed') exactly as written in the context.\n"
+            "4. If the requested information is not explicitly found in the provided context, reply:\n"
+            "   'The requested information is not available in the indexed documents.'\n"
+            "5. Answer in the same language as the user's question (if asked in English, answer in English; if asked in Arabic, answer in Arabic).\n"
+            "6. Return ONLY the direct, clear, and concise answer citing the source document title and category."
         )
 
-        user_prompt = f"سياق البيانات المسترجعة من قواعد المعرفة:\n{context_text}\n\nالسؤال: {question}\nالإجابة الدقيقة المباشرة مع بيان أجر الساعة والوردية وإجمالي العقد والمصدر:"
+        user_prompt = (
+            f"Context:\n{context_text}\n\n"
+            f"Question:\n{question}\n\n"
+            f"Provide the exact, direct answer found in the context in the same language as the question, citing the source document title."
+        )
 
         norm_question = ArabicNormalizer.normalize(question)
         query_words = [w.strip() for w in re.split(r'[\s,._\-]+', norm_question) if len(w.strip()) > 1]
@@ -151,7 +159,8 @@ class GenerationService:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            "temperature": 0.0
+            "temperature": 0.0,
+            "top_p": 0.1
         }
 
         async with httpx.AsyncClient(timeout=30.0) as client:

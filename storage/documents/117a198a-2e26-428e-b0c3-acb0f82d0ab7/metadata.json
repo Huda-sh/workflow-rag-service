@@ -1,0 +1,16 @@
+{
+  "article_id": "117a198a-2e26-428e-b0c3-acb0f82d0ab7",
+  "document_id": "117a198a-2e26-428e-b0c3-acb0f82d0ab7",
+  "filename": "RAG_Test_Document.docx",
+  "title": "RAG_Test_Document",
+  "category": "Policy",
+  "tenant_id": "default",
+  "tags": [],
+  "status": "active",
+  "document_type": "docx",
+  "chunks_count": 21,
+  "original_file_path": "./storage\\documents\\117a198a-2e26-428e-b0c3-acb0f82d0ab7\\original.docx",
+  "content_file_path": "./storage\\documents\\117a198a-2e26-428e-b0c3-acb0f82d0ab7\\content.md",
+  "created_at": "2026-07-27T09:35:56.827989+00:00",
+  "updated_at": "2026-07-27T09:35:56.827989+00:00"
+}
