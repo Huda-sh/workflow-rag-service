@@ -194,10 +194,15 @@ class DocumentExtractor:
                         for table in tables:
                             clean_table = []
                             for row in table or []:
-                                clean_row = [str(cell or "").strip().replace("\n", " ") for cell in row]
+                                clean_row = [cls.clean_and_structure_text(cell or "") for cell in row]
                                 if any(clean_row):
                                     clean_table.append(clean_row)
                             if clean_table:
+                                # Reverse column order for RTL Arabic tables if table headers are in physical LTR order
+                                first_row_concat = " ".join(clean_table[0])
+                                if any(kw in first_row_concat for kw in ["قيمة", "دقعلا", "الوردية", "ةيدرولا", "نوع", "الأجر", "رجلأا", "العقد"]):
+                                    clean_table = [row[::-1] for row in clean_table]
+
                                 headers = clean_table[0]
                                 rows_md = []
                                 rows_md.append("| " + " | ".join(headers) + " |")
