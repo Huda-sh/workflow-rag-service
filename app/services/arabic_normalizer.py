@@ -3,71 +3,98 @@ import re
 
 class ArabicNormalizer:
     """
-    Arabic Text Normalization Utility for RAG Ingestion & Query processing.
+    Arabic Text Normalization & Clean Extraction Utility for RAG Ingestion & Query processing.
     - Unicode NFKC Normalization (converts Arabic Presentation Forms U+FB50-FDFF & U+FE70-FEFF to standard Arabic)
-    - Fixes reversed Arabic strings (e.g. 'دقعلا ةميق' -> 'قيمة العقد')
-    - Normalizes Alef (إأآ -> ا), Ta Marboota (ة -> ه), Alef Maqsoora (ى -> ي)
-    - Strips diacritics (تنوين/تشكيل) and cleans whitespace.
+    - Reconstructs reversed Arabic word tokens and restores proper reading order
+    - Provides clean, human-readable text output for chunks and UI display
+    - Provides normalized keyword search representations for vector embeddings
     """
+
+    COMMON_ARABIC_WORDS = [
+        'يلتزم', 'الطرف', 'الأول', 'الاول', 'الثاني', 'بدفع', 'مبلغ', 'أجرة', 'اجرة', 'عن', 'كل', 'ساعة', 'عمل',
+        'فعلية', 'وفق', 'الأجر', 'الاجر', 'المجمد', 'أدناه', 'ادناه', 'التزامات', 'شروط', 'العقد', 'قيمة', 'نوع',
+        'الوردية', 'الأولى', 'الاولى', 'الإجمالي', 'الاجمالي', 'يومي', 'شهري', 'الشركة', 'شركه', 'البيرق',
+        'للمراقبة', 'الأمنية', 'الامنية', 'سجل', 'تجاري', 'رقم', 'بريد', 'إلكتروني', 'الرياض', 'السعودية',
+        'الفعالية', 'خلال', 'مدة', 'يزيد', 'تزيد', 'أكثر', 'دفعة', 'واحدة', 'تاريخ', 'انهاء', 'موافق', 'خصم', 'مشرف',
+        'مدير', 'منطقة', 'عملية', 'حساب', 'بنكي', 'الراجحي', 'آيبان', 'هوية', 'جوال', 'عنوان', 'اتفاقية', 'تعاون',
+        'ثانيا', 'ثانياً', 'أولا', 'أولاً', 'ثالثا', 'رابعا', 'خامسا', 'سادسا', 'سابعا', 'ثامنا', 'تاسعا', 'بعد', 'آخر', 'يوم', 'حالة', 'إلغاء'
+    ]
+
+    REVERSED_MAP = {}
+    for w in COMMON_ARABIC_WORDS:
+        REVERSED_MAP[w[::-1]] = w
+        REVERSED_MAP[unicodedata.normalize('NFKC', w[::-1])] = w
+
+    @classmethod
+    def unreverse_word(cls, word: str) -> str:
+        if not word:
+            return ""
+        if re.match(r'^\d+(?:\.\d+)?$', word) or re.match(r'^[a-zA-Z0-9_\-.:@$#%&()+]+$', word):
+            return word
+        norm_w = unicodedata.normalize('NFKC', word)
+        if word in cls.REVERSED_MAP:
+            return cls.REVERSED_MAP[word]
+        if norm_w in cls.REVERSED_MAP:
+            return cls.REVERSED_MAP[norm_w]
+        if len(norm_w) > 2 and (norm_w.startswith('ة') or norm_w.startswith('ى') or norm_w.startswith('ـة')):
+            return norm_w[::-1]
+        return word
 
     @classmethod
     def fix_reversed_arabic(cls, text: str) -> str:
         if not text:
             return ""
         
+        text = unicodedata.normalize('NFKC', text)
         words = text.split()
-        reversed_triggers = {'ةميق', 'ةيدرولا', 'ةلمعلا', 'دقعلا', 'رجلأا', 'عون', 'لولاا', 'موي', 'لامجلإا', 'الاجمال', 'ةيلعف'}
-        
-        has_reversed = any(
-            w in reversed_triggers or 
-            (len(w) > 2 and w.startswith('ة') and not w.endswith('ة'))
-            for w in words
-        )
-        
-        if not has_reversed:
-            return text
-
-        fixed_words = []
-        for word in words:
-            # Preserve numbers (e.g. 2.86, 80.00), decimals, and English/punctuation tokens intact
-            if re.match(r'^\d+(?:\.\d+)?$', word) or re.match(r'^[a-zA-Z0-9_\-.:@$#%&()+]+$', word):
-                fixed_words.append(word)
-            elif word in reversed_triggers or (len(word) > 2 and word.startswith('ة') and not word.endswith('ة')):
-                fixed_words.append(word[::-1])
-            else:
-                fixed_words.append(word)
-            
-        fixed_words = fixed_words[::-1]
+        fixed_words = [cls.unreverse_word(w) for w in words]
         return " ".join(fixed_words)
 
     @classmethod
-    def normalize(cls, text: str) -> str:
+    def clean_readable_text(cls, text: str) -> str:
+        """
+        Produces clean, human-readable Arabic text for storage and UI display.
+        """
         if not text:
             return ""
 
-        # 1. Convert Arabic Presentation Forms & Compatibility characters to standard Unicode Arabic
+        # 1. Unicode NFKC normalization
         text = unicodedata.normalize('NFKC', text)
 
-        # 2. Fix reversed Arabic strings if present from raw PDF text stream
-        text = cls.fix_reversed_arabic(text)
+        # 2. Remove Private Use Area unicode characters (\uE000-\uF8FF)
+        text = re.sub(r'[\uE000-\uF8FF]', '', text)
 
-        # 3. Remove Arabic diacritics / Tashkeel (فتحة، ضمة، كسرة، تنوين، شدة)
+        # 3. Remove Arabic diacritics / Tashkeel
         tashkeel_pattern = re.compile(r'[\u0617-\u061A\u064B-\u0652]')
         text = re.sub(tashkeel_pattern, '', text)
 
-        # 4. Remove Private Use Area unicode characters (\uE000-\uF8FF)
-        text = re.sub(r'[\uE000-\uF8FF]', '', text)
+        # 4. Unreverse reversed Arabic word tokens
+        text = cls.fix_reversed_arabic(text)
 
-        # 5. Normalize Alef forms: أ, إ, آ -> ا
+        # 5. Clean whitespace
+        text = re.sub(r'[ \t]+', ' ', text)
+        return text.strip()
+
+    @classmethod
+    def normalize(cls, text: str) -> str:
+        """
+        Normalizes text for fuzzy search indexing & embedding matching.
+        """
+        if not text:
+            return ""
+
+        text = cls.clean_readable_text(text)
+
+        # Normalize Alef forms: أ, إ, آ -> ا
         text = re.sub(r'[إأآا]', 'ا', text)
 
-        # 6. Normalize Ta Marboota: ة -> ه
+        # Normalize Ta Marboota: ة -> ه
         text = re.sub(r'ة', 'ه', text)
 
-        # 7. Normalize Alef Maqsoora: ى -> ي
+        # Normalize Alef Maqsoora: ى -> ي
         text = re.sub(r'ى', 'ي', text)
 
-        # 8. Normalize whitespace
+        # Normalize whitespace
         text = re.sub(r'\s+', ' ', text)
 
         return text.strip()

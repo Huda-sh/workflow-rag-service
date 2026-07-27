@@ -125,8 +125,8 @@ class DocumentExtractor:
         text = re.sub(r'(\d+)([\u0600-\u06FF])', r'\1 \2', text)
         text = re.sub(r'([\u0600-\u06FF])(\d+)', r'\1 \2', text)
 
-        # 5. Arabic Normalization
-        text = ArabicNormalizer.normalize(text)
+        # 5. Arabic Human-Readable Cleaning & Word Un-Reversing
+        text = ArabicNormalizer.clean_readable_text(text)
         
         # 6. Whitespace normalization
         text = re.sub(r'[ \t]+', ' ', text)
