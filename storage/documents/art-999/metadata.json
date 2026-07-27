@@ -1,0 +1,16 @@
+{
+  "article_id": "art-999",
+  "document_id": "art-999",
+  "filename": "policy.txt",
+  "title": "Company Policy",
+  "category": "Policy",
+  "tenant_id": "default",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\art-999\\original.txt",
+  "content_file_path": "./storage\\documents\\art-999\\content.md",
+  "created_at": "2026-07-27T08:47:27.941417+00:00",
+  "updated_at": "2026-07-27T08:47:27.941417+00:00"
+}

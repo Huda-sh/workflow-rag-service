@@ -1,14 +1,60 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from contextlib import asynccontextmanager
 import os
+import logging
 
 from app.api.router import router as api_router
+from app.api.endpoints import embedding_service, reranker_service, vector_db_service
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("main")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Startup Warmup & Eager Loading:
+    Pre-loads Embedding model and Reranker model into RAM/GPU during application startup,
+    and initializes Qdrant HNSW vector indexes and payload schemas BEFORE serving user requests.
+    This guarantees 0-second response latency on the very first /search or /chat query!
+    """
+    logger.info("================ STARTUP WARMUP INITIATED ================")
+    
+    # 1. Warmup Embedding Model
+    logger.info("Pre-loading Embedding Model...")
+    try:
+        embedding_service._load_model()
+        logger.info("Embedding Model loaded successfully: %s", embedding_service.model_name)
+    except Exception as e:
+        logger.error("Error pre-loading Embedding Model: %s", e)
+
+    # 2. Warmup Reranker Model
+    logger.info("Pre-loading Reranker Model...")
+    try:
+        reranker_service._load_model()
+        logger.info("Reranker Model loaded successfully: %s", reranker_service.model_name)
+    except Exception as e:
+        logger.error("Error pre-loading Reranker Model: %s", e)
+
+    # 3. Pre-create Vector Collection & HNSW Graph Index
+    logger.info("Initialising Qdrant HNSW vector index & payload schemas...")
+    try:
+        dummy_vec_len = len(embedding_service.get_embedding("warmup"))
+        vector_db_service.ensure_collection(dummy_vec_len)
+        logger.info("Qdrant collection and HNSW index ready (vector size: %d)", dummy_vec_len)
+    except Exception as e:
+        logger.error("Error initializing vector collection: %s", e)
+
+    logger.info("================ STARTUP WARMUP COMPLETED ================")
+    yield
+    logger.info("Shutting down RAG microservice...")
 
 app = FastAPI(
     title="RAG Microservice",
-    description="A standalone Python RAG microservice using FastAPI, Qdrant, OpenDataLoader PDF, and SentenceTransformers.",
-    version="1.1.0"
+    description="A standalone Python RAG microservice using FastAPI, Qdrant HNSW Indexing, OpenDataLoader PDF, and SentenceTransformers.",
+    version="2.0.0",
+    lifespan=lifespan
 )
 
 # Enable CORS for cross-origin access

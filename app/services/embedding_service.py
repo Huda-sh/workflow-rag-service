@@ -1,25 +1,37 @@
 from sentence_transformers import SentenceTransformer
+from typing import List
+from app.config.settings import settings
 import torch
 import logging
-from app.config.settings import settings
-from typing import List
 
-logger = logging.getLogger("embedding_service")
+logger = logging.getLogger("embedding")
 
 class EmbeddingService:
-    def __init__(self, model_name: str = None):
-        self.model_name = model_name or settings.EMBEDDING_MODEL
+    def __init__(self):
+        self.model_name = settings.EMBEDDING_MODEL
         self.model = None
-        
+
     def _load_model(self):
         """
-        Lazy-load the SentenceTransformer model with fallback chain.
+        Loads SentenceTransformer model from local HuggingFace cache if available,
+        otherwise downloads it once and saves it to local disk cache.
         """
         if self.model is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
+            logger.info(f"Loading embedding model '{self.model_name}' on {device}...")
+            
+            # 1. Try local cache first (0 seconds offline)
             try:
-                logger.info(f"Loading embedding model '{self.model_name}' on {device}...")
+                self.model = SentenceTransformer(self.model_name, device=device, local_files_only=True)
+                logger.info(f"Embedding model '{self.model_name}' loaded instantly from local disk cache!")
+                return
+            except Exception:
+                pass
+
+            # 2. Download once if not present in cache
+            try:
                 self.model = SentenceTransformer(self.model_name, device=device, trust_remote_code=True)
+                logger.info(f"Embedding model '{self.model_name}' downloaded and saved to disk cache!")
             except Exception as primary_err:
                 logger.warning(f"Primary model '{self.model_name}' failed to load: {primary_err}. Trying fallback 'BAAI/bge-m3'...")
                 try:
@@ -33,37 +45,20 @@ class EmbeddingService:
                     self.model = SentenceTransformer(default_name, device=device)
 
     def check_health(self) -> dict:
-        """
-        Checks embedding model availability.
-        """
-        try:
-            is_loaded = self.model is not None
-            return {
-                "status": "ready",
-                "model_name": self.model_name,
-                "is_loaded": is_loaded,
-                "device": "cuda" if torch.cuda.is_available() else "cpu"
-            }
-        except Exception as e:
-            return {
-                "status": "error",
-                "error": str(e)
-            }
-            
+        return {
+            "status": "ready" if self.model is not None else "unloaded",
+            "model_name": self.model_name,
+            "device": "cuda" if torch.cuda.is_available() else "cpu"
+        }
+
     def get_embedding(self, text: str) -> List[float]:
-        """
-        Generates a 1D vector embedding for a single text query.
-        """
         self._load_model()
-        embedding = self.model.encode(text, normalize_embeddings=True)
-        return embedding.tolist()
-        
+        vector = self.model.encode(text, convert_to_numpy=True, normalize_embeddings=True)
+        return vector.tolist()
+
     def get_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """
-        Generates a list of vector embeddings for a list of text chunks.
-        """
-        self._load_model()
         if not texts:
             return []
-        embeddings = self.model.encode(texts, normalize_embeddings=True)
-        return embeddings.tolist()
+        self._load_model()
+        vectors = self.model.encode(texts, convert_to_numpy=True, normalize_embeddings=True)
+        return vectors.tolist()

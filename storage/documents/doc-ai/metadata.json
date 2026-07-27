@@ -1,0 +1,16 @@
+{
+  "article_id": "doc-ai",
+  "document_id": "doc-ai",
+  "filename": "ai_guide.txt",
+  "title": "AI Guide",
+  "category": "general",
+  "tenant_id": "tenant-1",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-ai\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-ai\\content.md",
+  "created_at": "2026-07-27T08:47:28.215850+00:00",
+  "updated_at": "2026-07-27T08:47:28.215850+00:00"
+}

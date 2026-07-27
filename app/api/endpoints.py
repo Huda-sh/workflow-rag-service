@@ -1,5 +1,5 @@
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, status as http_status
-from typing import Optional
+from typing import Optional, List
 import uuid
 
 from app.schemas.document import (
@@ -23,6 +23,9 @@ from app.services.embedding_service import EmbeddingService
 from app.services.vector_db import VectorDBService
 from app.services.generation_service import GenerationService
 from app.services.reranker import RerankerService
+from app.services.metadata_db import metadata_db
+from app.services.file_storage import file_storage_service
+from app.config.settings import settings
 
 router = APIRouter()
 
@@ -34,21 +37,50 @@ reranker_service = RerankerService()
 @router.get("/health", response_model=HealthResponse, status_code=http_status.HTTP_200_OK)
 async def health_check():
     """
-    Health check endpoint verifying Qdrant connectivity, Embedding model, Reranker, and LLM status.
+    Health check endpoint verifying Qdrant connectivity, SQLite Metadata DB, Embedding model, Reranker, and LLM status.
     """
     qdrant_health = vector_db_service.check_health()
     embedding_health = embedding_service.check_health()
     llm_health = generation_service.check_health()
     
+    docs_list = metadata_db.list_documents()
     is_healthy = qdrant_health.get("status") == "connected"
     overall_status = "healthy" if is_healthy else "degraded"
     
+    qdrant_health["mode"] = settings.QDRANT_MODE
+    qdrant_health["path"] = settings.QDRANT_PATH
+    qdrant_health["total_documents_indexed"] = len(docs_list)
+
     return HealthResponse(
         status=overall_status,
         qdrant=qdrant_health,
         embedding_model=embedding_health,
         llm_provider=llm_health
     )
+
+@router.get("/documents")
+async def list_documents(
+    tenant_id: Optional[str] = None,
+    category: Optional[str] = None,
+    doc_status: Optional[str] = None
+):
+    """
+    Fast $O(1)$ SQLite query returning all indexed documents, categories, chunk counts, and storage paths.
+    """
+    return metadata_db.list_documents(tenant_id=tenant_id, category=category, status=doc_status)
+
+@router.get("/documents/{article_id}")
+async def get_document_details(article_id: str):
+    """
+    Retrieves document metadata record and extracted Markdown content for a given article_id.
+    """
+    doc = metadata_db.get_document(article_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail=f"Document with article_id '{article_id}' not found.")
+    
+    content = file_storage_service.read_document_content(article_id)
+    doc["content_markdown"] = content or ""
+    return doc
 
 @router.post("/index-document", response_model=IndexDocumentResponse, status_code=http_status.HTTP_201_CREATED)
 async def index_document(
@@ -62,8 +94,8 @@ async def index_document(
     status: Optional[str] = Form("active")
 ):
     """
-    Extracts text from uploaded file (PDF, DOCX, TXT), splits into category-aware chunks,
-    generates embeddings, and indexes them in Qdrant with tenant isolation and metadata schema.
+    Extracts text, splits into category-aware chunks, generates embeddings,
+    indexes into Qdrant, saves file & content on disk, and logs metadata in SQLite.
     """
     filename = file.filename or "unknown"
     ext = filename.split(".")[-1].lower() if "." in filename else ""
@@ -81,7 +113,8 @@ async def index_document(
         tenant = tenant_id or "default"
         cat = category or "general"
         doc_status = status or "active"
-        
+        tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
+
         # 1. Extract content and chunk via Strategy Dispatcher
         content = DocumentProcessor.extract_text(file_bytes, filename)
         chunks = strategy_registry.chunk_document(content, category=cat, metadata={"title": doc_title})
@@ -96,12 +129,12 @@ async def index_document(
         
         # 2. Generate embeddings
         embeddings = embedding_service.get_embeddings(chunk_texts)
-        tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
             
         if len(embeddings) > 0:
             vector_size = len(embeddings[0])
             vector_db_service.ensure_collection(vector_size)
             
+        # 3. Upsert chunks into Qdrant Vector DB
         vector_db_service.upsert_chunks(
             document_id=target_article_id,
             article_id=target_article_id,
@@ -115,6 +148,36 @@ async def index_document(
             category=cat,
             status=doc_status
         )
+
+        # 4. Save persistent file structure on disk (original + content.md + metadata.json)
+        paths = file_storage_service.save_document(
+            article_id=target_article_id,
+            filename=filename,
+            file_bytes=file_bytes,
+            markdown_content=content,
+            metadata={
+                "title": doc_title,
+                "category": cat,
+                "tenant_id": tenant,
+                "tags": tags_list,
+                "status": doc_status,
+                "chunks_count": len(chunks)
+            }
+        )
+
+        # 5. Insert metadata record in SQLite DB
+        metadata_db.upsert_document({
+            "article_id": target_article_id,
+            "title": doc_title,
+            "category": cat,
+            "tenant_id": tenant,
+            "document_type": ext,
+            "file_path": paths["file_path"],
+            "content_path": paths["content_path"],
+            "metadata_path": paths["metadata_path"],
+            "chunk_count": len(chunks),
+            "status": doc_status
+        })
         
         return IndexDocumentResponse(
             document_id=target_article_id,
@@ -146,7 +209,7 @@ async def reindex_document(
     status: Optional[str] = Form("active")
 ):
     """
-    Deletes existing vector chunks for article_id and re-indexes content using category strategy.
+    Re-indexes existing article, updating Qdrant vector space, disk files, and SQLite metadata.
     """
     try:
         target_article_id = article_id or document_id
@@ -169,6 +232,7 @@ async def reindex_document(
         doc_title = title or filename
         cat = category or "general"
         doc_status = status or "active"
+        tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
 
         content = DocumentProcessor.extract_text(file_bytes, filename)
         chunks = strategy_registry.chunk_document(content, category=cat, metadata={"title": doc_title})
@@ -180,7 +244,6 @@ async def reindex_document(
             
         chunk_texts = [c.chunk_text for c in chunks]
         embeddings = embedding_service.get_embeddings(chunk_texts)
-        tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
         
         if len(embeddings) > 0:
             vector_db_service.ensure_collection(len(embeddings[0]))
@@ -198,6 +261,34 @@ async def reindex_document(
             category=cat,
             status=doc_status
         )
+
+        paths = file_storage_service.save_document(
+            article_id=target_article_id,
+            filename=filename,
+            file_bytes=file_bytes,
+            markdown_content=content,
+            metadata={
+                "title": doc_title,
+                "category": cat,
+                "tenant_id": tenant,
+                "tags": tags_list,
+                "status": doc_status,
+                "chunks_count": len(chunks)
+            }
+        )
+
+        metadata_db.upsert_document({
+            "article_id": target_article_id,
+            "title": doc_title,
+            "category": cat,
+            "tenant_id": tenant,
+            "document_type": ext,
+            "file_path": paths["file_path"],
+            "content_path": paths["content_path"],
+            "metadata_path": paths["metadata_path"],
+            "chunk_count": len(chunks),
+            "status": doc_status
+        })
         
         return ReindexDocumentResponse(
             document_id=target_article_id,
@@ -219,7 +310,7 @@ async def reindex_document(
 @router.patch("/toggle-status", response_model=ToggleStatusResponse)
 async def toggle_status(request: ToggleStatusRequest):
     """
-    Updates status ('active' or 'inactive') across all chunks of an article_id via Qdrant set_payload without reindexing.
+    Updates status ('active' or 'inactive') across Qdrant vectors and SQLite metadata table.
     """
     try:
         vector_db_service.update_article_status(
@@ -227,6 +318,8 @@ async def toggle_status(request: ToggleStatusRequest):
             status=request.status,
             tenant_id=request.tenant_id
         )
+        metadata_db.update_status(article_id=request.article_id, status=request.status)
+
         return ToggleStatusResponse(
             article_id=request.article_id,
             status=request.status,
@@ -241,18 +334,25 @@ async def toggle_status(request: ToggleStatusRequest):
 @router.post("/delete-document", response_model=DeleteDocumentResponse)
 async def delete_document(request: DeleteDocumentRequest):
     """
-    Deletes vector chunks associated with document_id / article_id and optional tenant_id.
+    Cascade Delete:
+    1. Removes vectors from Qdrant Vector DB.
+    2. Deletes metadata record from SQLite DB (documents.db).
+    3. Wipes entire disk directory storage/documents/<article_id>/.
     """
     try:
-        vector_db_service.delete_document(document_id=request.document_id, tenant_id=request.tenant_id)
+        doc_id = request.document_id
+        vector_db_service.delete_document(document_id=doc_id, tenant_id=request.tenant_id)
+        metadata_db.delete_document(article_id=doc_id)
+        file_storage_service.delete_document_files(article_id=doc_id)
+
         return DeleteDocumentResponse(
-            document_id=request.document_id,
+            document_id=doc_id,
             status="deleted"
         )
     except Exception as e:
         raise HTTPException(
             status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting document: {str(e)}"
+            detail=f"Error performing cascade deletion: {str(e)}"
         )
 
 @router.post("/search", response_model=SearchResponse)

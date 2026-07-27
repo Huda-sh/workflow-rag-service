@@ -134,6 +134,10 @@
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
         }
 
+        .card-full {
+            grid-column: 1 / -1;
+        }
+
         .card-title {
             font-size: 1.2rem;
             font-weight: 700;
@@ -232,6 +236,16 @@
             box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
         }
 
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-sm {
+            padding: 0.4rem 0.85rem;
+            font-size: 0.8rem;
+        }
+
         .btn:disabled {
             background: var(--border-color);
             color: var(--text-secondary);
@@ -311,27 +325,37 @@
             color: var(--primary);
         }
 
-        .ai-answer-body ul, .ai-answer-body ol {
-            padding-right: 1.5rem;
-            margin: 0.5rem 0;
+        .docs-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
         }
 
-        .source-item {
-            background: #030712;
+        .docs-table th, .docs-table td {
             border: 1px solid var(--border-color);
-            border-radius: 0.5rem;
-            padding: 0.85rem;
-            margin-top: 0.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.4rem;
+            padding: 0.75rem;
+            text-align: right;
         }
 
-        .source-meta {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.8rem;
-            color: var(--text-secondary);
+        .docs-table th {
+            background: rgba(31, 41, 55, 0.8);
+            color: var(--primary);
+        }
+
+        .badge-active {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+            padding: 0.2rem 0.5rem;
+            border-radius: 0.25rem;
+            font-weight: 600;
+        }
+
+        .badge-inactive {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+            padding: 0.2rem 0.5rem;
+            border-radius: 0.25rem;
+            font-weight: 600;
         }
 
         footer {
@@ -350,11 +374,11 @@
     <header>
         <div class="logo">
             <i class="fa-solid fa-brain"></i>
-            <span>منصة RAG الذكية لفهرسة المستندات والمحادثة</span>
+            <span>منصة RAG الذكية لفهرسة المستندات والمحادثة (Production Mode)</span>
         </div>
         <div class="badge-status">
             <span class="pulse-dot"></span>
-            <span>معالج OpenDataLoader PDF ومُنظم الجداول نشط</span>
+            <span>تخزين دائم على القرص الصلب (Local Disk Persistence) نشط</span>
         </div>
     </header>
 
@@ -366,7 +390,7 @@
                     <i class="fa-solid fa-cloud-arrow-up"></i>
                     1. رفع وفهرسة الملفات (PDF / DOCX / TXT)
                 </h2>
-                <p class="card-desc">رفع وتفكيك ملفات PDF والمستندات، تنظيف النصوص العربية والأرقام المدمجة، وتجزئتها بحسب الفئات والعناوين لتخزينها بـ Qdrant.</p>
+                <p class="card-desc">رفع المستندات وتفكيكها، وتخزين نصوصها والمتجهات بدوام دائم على القرص الصلب (`qdrant_storage` و `storage/documents`).</p>
             </div>
 
             <div class="dropzone" id="dropzone">
@@ -436,13 +460,13 @@
             <div>
                 <h2 class="card-title">
                     <i class="fa-solid fa-comments"></i>
-                    2. طرح الأسئلة والمحادثة المنسقة
+                    2. طرح الأسئلة والمحادثة الذكية
                 </h2>
-                <p class="card-desc">اطرح أسئلتك حول المستندات لتلقي إجابات منظمة ومفصلة في شكل جداول ونقاط منسقة ومجردة من النصوص العشوائية.</p>
+                <p class="card-desc">اطرح أسئلتك لتلقي إجابات ذكية مصاغة ومستدل عليها بواسطة نموذج Llama 3.3 70B على Groq.</p>
             </div>
 
             <div class="search-container">
-                <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا (مثال: ما علامة هدى شاكر؟)...">
+                <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا (مثال: Who is the CEO?)...">
                 <button class="btn" id="chat-btn">
                     <i class="fa-solid fa-paper-plane"></i>
                     إرسال
@@ -452,7 +476,7 @@
             <div class="chat-output-card" id="chat-result-card" style="display: none;">
                 <div class="ai-answer-header">
                     <i class="fa-solid fa-robot"></i>
-                    <span>الإجابة المنظمة (RAG Answer):</span>
+                    <span>الإجابة الذكية المنظمة (Llama 3.3 70B Answer):</span>
                 </div>
                 <div class="ai-answer-body" id="ai-answer-text">
                     بانتظار السؤال...
@@ -472,10 +496,47 @@
                 لم تقم بطرح أي سؤال بعد. اكتب سؤالك أعلاه واضغط على إرسال.
             </div>
         </section>
+
+        <!-- 3. المستندات المخزنة دائمياً على القرص -->
+        <section class="card card-full">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-database"></i>
+                        3. إدارة المستندات والمقالات المفهرسة دائمياً على القرص (`storage/documents.db`)
+                    </h2>
+                    <p class="card-desc">عرض وتصفح المستندات المخزنة بدوام دائم، تغيير حالتها، أو حذفها نهائياً بـ Cascade Delete.</p>
+                </div>
+                <button class="btn btn-sm" id="refresh-docs-btn">
+                    <i class="fa-solid fa-rotate"></i> تحديث القائمة
+                </button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="docs-table">
+                    <thead>
+                        <tr>
+                            <th>معرف المقال / Article ID</th>
+                            <th>العنوان</th>
+                            <th>الفئة</th>
+                            <th>الحالة</th>
+                            <th>عدد القطع (Chunks)</th>
+                            <th>تاريخ الإنشاء</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="docs-list-body">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-secondary);">جاري جلب القائمة...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 
     <footer>
-        نظام RAG مخصص ومصمم وفق أعلى معايير استخراج وجدولة البيانات والبحث الدلالي للغة العربية © 2026
+        نظام RAG مخصص ومصمم وفق أعلى معايير التخزين الدائم والبحث الدلالي © 2026
     </footer>
 
     <script>
@@ -498,6 +559,9 @@
         const noChatYet = document.getElementById('no-chat-yet');
         const aiAnswerText = document.getElementById('ai-answer-text');
         const sourcesContainer = document.getElementById('sources-container');
+
+        const refreshDocsBtn = document.getElementById('refresh-docs-btn');
+        const docsListBody = document.getElementById('docs-list-body');
 
         let selectedFile = null;
 
@@ -557,11 +621,11 @@
                 const res = await fetch('/index-document', { method: 'POST', body: fd });
                 const data = await res.json();
                 if (res.ok) {
-                    addLog(`تم تنظيف واستخراج نصوص Markdown المنسقة بنجاح!`, 'success');
-                    addLog(`فئة التجزئة المعتمدة: [${data.category}]`, 'info');
+                    addLog(`تم استخراج نصوص Markdown وفهرستها بنجاح!`, 'success');
+                    addLog(`تم حفظ الملف الأصلي ونصوص المحتوى دائمياً في storage/documents/${data.article_id}/`, 'success');
                     addLog(`عدد أجزاء الـ Chunks الموزعة: ${data.chunks_count}`, 'info');
-                    addLog(`تم الحفظ بنجاح في قاعدة المتجهات Qdrant ✅`, 'success');
-                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة والتنظيم بنجاح`;
+                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة والتخزين الدائم`;
+                    loadDocumentsList();
                 } else {
                     throw new Error(data.detail || 'فشلت الفهرسة');
                 }
@@ -572,6 +636,83 @@
             }
         });
 
+        async function loadDocumentsList() {
+            try {
+                const res = await fetch('/documents');
+                const docs = await res.json();
+                docsListBody.innerHTML = '';
+                if (!docs || docs.length === 0) {
+                    docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--text-secondary);">لا توجد مستندات مخزنة حالياً. قم برفع مستند من الأعلى.</td></tr>`;
+                    return;
+                }
+
+                docs.forEach(doc => {
+                    const tr = document.createElement('tr');
+                    const isAct = doc.status === 'active';
+                    const statusBadge = isAct 
+                        ? `<span class="badge-active">نشط (active)</span>` 
+                        : `<span class="badge-inactive">موقوف (inactive)</span>`;
+                    
+                    tr.innerHTML = `
+                        <td><code>${doc.article_id}</code></td>
+                        <td style="font-weight:700;">${doc.title}</td>
+                        <td><span style="color:var(--primary);">${doc.category}</span></td>
+                        <td>${statusBadge}</td>
+                        <td>${doc.chunk_count}</td>
+                        <td style="font-size:0.8rem; color:var(--text-secondary);">${new Date(doc.created_at).toLocaleString('ar')}</td>
+                        <td style="display:flex; gap:0.4rem;">
+                            <button class="btn btn-sm" onclick="toggleDocStatus('${doc.article_id}', '${isAct ? 'inactive' : 'active'}')">
+                                ${isAct ? 'إيقاف' : 'تفعيل'}
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('${doc.article_id}')">
+                                <i class="fa-solid fa-trash"></i> حذف
+                            </button>
+                        </td>
+                    `;
+                    docsListBody.appendChild(tr);
+                });
+            } catch (err) {
+                docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--danger);">خطأ في جلب المستندات: ${err.message}</td></tr>`;
+            }
+        }
+
+        async function toggleDocStatus(artId, newStatus) {
+            try {
+                const res = await fetch('/toggle-status', {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ article_id: artId, status: newStatus })
+                });
+                if (res.ok) {
+                    loadDocumentsList();
+                } else {
+                    alert("فشل تغيير الحالة");
+                }
+            } catch (e) {
+                alert("خطأ: " + e.message);
+            }
+        }
+
+        async function deleteDoc(artId) {
+            if (!confirm(`هل أنت تأكد من رغبتك بحذف المستند ${artId} بالكامل مع كافة متجهاته وملفاته المحفوظة؟`)) return;
+            try {
+                const res = await fetch('/delete-document', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ document_id: artId })
+                });
+                if (res.ok) {
+                    loadDocumentsList();
+                } else {
+                    alert("فشل حذف المستند");
+                }
+            } catch (e) {
+                alert("خطأ: " + e.message);
+            }
+        }
+
+        refreshDocsBtn.addEventListener('click', loadDocumentsList);
+
         chatBtn.addEventListener('click', async () => {
             const query = chatQuery.value.trim();
             if (!query) return;
@@ -580,7 +721,7 @@
             chatBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
             noChatYet.style.display = 'none';
             chatResultCard.style.display = 'flex';
-            aiAnswerText.innerHTML = "جاري استخراج وتنسيق الإجابة...";
+            aiAnswerText.innerHTML = "جاري استخراج وتنسيق الإجابة بواسطة Llama 3.3 70B...";
             sourcesContainer.innerHTML = "";
 
             try {
@@ -627,6 +768,9 @@
         chatQuery.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') chatBtn.click();
         });
+
+        // Load document list on page load
+        window.addEventListener('DOMContentLoaded', loadDocumentsList);
     </script>
 </body>
 </html>

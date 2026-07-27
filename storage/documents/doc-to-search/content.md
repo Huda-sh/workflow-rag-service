@@ -1,0 +1,1 @@
+Search query target text. Artificial intelligence is awesome.

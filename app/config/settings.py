@@ -3,15 +3,26 @@ from typing import Optional
 import os
 
 class Settings(BaseSettings):
+    # Qdrant Database Configuration
+    QDRANT_MODE: str = "local"  # "local", "memory", or "cloud"
+    QDRANT_PATH: str = "./qdrant_storage"
     QDRANT_URL: str = "http://localhost:6333"
+    QDRANT_API_KEY: Optional[str] = None
     QDRANT_COLLECTION: str = "knowledge_base"
-    EMBEDDING_MODEL: str = "Alibaba-NLP/gte-multilingual-base"
-    RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"
-    LLM_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "gpt-4o"
-    LLM_BASE_URL: str = "https://api.openai.com/v1"
 
-    # Multi-Category & Chunking Configs
+    # Persistent Storage Configuration
+    STORAGE_DIR: str = "./storage"
+
+    # Embedding & Reranker Model Configuration
+    EMBEDDING_MODEL: str = "BAAI/bge-m3"
+    RERANKER_MODEL: str = "BAAI/bge-reranker-base"
+
+    # LLM Provider Configuration
+    LLM_API_KEY: Optional[str] = None
+    LLM_MODEL: str = "llama-3.3-70b-versatile"
+    LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
+
+    # Multi-Category & Chunking Thresholds
     PDF_MIN_TEXT_DENSITY_THRESHOLD: float = 0.05
     MAX_SECTION_TOKENS: int = 500
     CHUNK_OVERLAP_PERCENT: float = 0.15

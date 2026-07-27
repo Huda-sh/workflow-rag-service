@@ -1,0 +1,18 @@
+{
+  "article_id": "doc-to-search",
+  "document_id": "doc-to-search",
+  "filename": "test.txt",
+  "title": "Search Target",
+  "category": "general",
+  "tenant_id": "tenant-1",
+  "tags": [
+    "search_tag"
+  ],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-to-search\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-to-search\\content.md",
+  "created_at": "2026-07-27T08:47:28.187559+00:00",
+  "updated_at": "2026-07-27T08:47:28.187559+00:00"
+}

@@ -7,34 +7,86 @@ from typing import List, Optional, Union, Any, Dict
 from datetime import datetime, timezone
 import uuid
 import re
+import os
 
 class VectorDBService:
     def __init__(self):
-        url = settings.QDRANT_URL
-        if url.startswith("http://") or url.startswith("https://"):
-            self.client = QdrantClient(url=url)
-        elif url == ":memory:":
+        url = getattr(settings, "QDRANT_URL", "")
+        if url == ":memory:" or os.environ.get("QDRANT_URL") == ":memory:":
+            self.client = QdrantClient(location=":memory:")
+            return
+
+        mode = getattr(settings, "QDRANT_MODE", "local").lower()
+        if mode == "local":
+            path = getattr(settings, "QDRANT_PATH", "./qdrant_storage")
+            os.makedirs(path, exist_ok=True)
+            self.client = QdrantClient(path=path)
+        elif mode == "memory":
             self.client = QdrantClient(location=":memory:")
         else:
-            self.client = QdrantClient(path=url)
+            api_key = getattr(settings, "QDRANT_API_KEY", None)
+            self.client = QdrantClient(url=url, api_key=api_key)
             
-    def ensure_collection(self, vector_size: int):
+    def ensure_collection(self, vector_size: int, force_recreate: bool = False):
         """
         Ensures Qdrant collection exists and creates payload indexes for status, category, tenant_id, tags, and chunk_text.
+        If an existing collection has a vector_size mismatch, it recreates the collection with the new vector_size.
         """
         collection_name = settings.QDRANT_COLLECTION
-        try:
-            self.client.get_collection(collection_name)
-        except Exception:
+        should_create = force_recreate
+
+        if not should_create:
+            try:
+                info = self.client.get_collection(collection_name)
+                existing_size = None
+                if hasattr(info, "config") and hasattr(info.config, "params"):
+                    vectors_cfg = getattr(info.config.params, "vectors", None)
+                    if hasattr(vectors_cfg, "size"):
+                        existing_size = vectors_cfg.size
+                    elif isinstance(vectors_cfg, dict):
+                        first_val = next(iter(vectors_cfg.values()), None)
+                        if hasattr(first_val, "size"):
+                            existing_size = first_val.size
+
+                if existing_size is not None and existing_size != vector_size:
+                    should_create = True
+
+                if not should_create:
+                    try:
+                        points, _ = self.client.scroll(collection_name=collection_name, limit=1, with_vectors=True)
+                        if points and points[0].vector:
+                            pt_vec = points[0].vector
+                            if isinstance(pt_vec, list) and len(pt_vec) != vector_size:
+                                should_create = True
+                    except Exception:
+                        pass
+            except Exception:
+                should_create = True
+
+        if should_create:
+            import logging
+            logger = logging.getLogger("vector_db")
+            logger.warning(
+                f"Recreating Qdrant collection '{collection_name}' for vector size={vector_size}."
+            )
+            try:
+                self.client.delete_collection(collection_name=collection_name)
+            except Exception:
+                pass
+
             self.client.create_collection(
                 collection_name=collection_name,
                 vectors_config=models.VectorParams(
                     size=vector_size,
                     distance=models.Distance.COSINE
+                ),
+                hnsw_config=models.HnswConfigDiff(
+                    m=16,
+                    ef_construct=100
                 )
             )
 
-        # Create payload indexes for filterable fields
+        # Create payload indexes for filterable fields (suppress local mode UserWarning)
         indexed_fields = [
             ("status", models.PayloadSchemaType.KEYWORD),
             ("category", models.PayloadSchemaType.KEYWORD),
@@ -43,28 +95,31 @@ class VectorDBService:
             ("article_id", models.PayloadSchemaType.KEYWORD),
         ]
 
-        for field_name, schema_type in indexed_fields:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            for field_name, schema_type in indexed_fields:
+                try:
+                    self.client.create_payload_index(
+                        collection_name=collection_name,
+                        field_name=field_name,
+                        field_schema=schema_type
+                    )
+                except Exception:
+                    pass
+
             try:
                 self.client.create_payload_index(
                     collection_name=collection_name,
-                    field_name=field_name,
-                    field_schema=schema_type
+                    field_name="chunk_text",
+                    field_schema=models.TextIndexParams(
+                        type=models.TextIndexType.TEXT,
+                        tokenizer=models.TokenizerType.MULTILINGUAL,
+                        lowercase=True
+                    )
                 )
             except Exception:
                 pass
-
-        try:
-            self.client.create_payload_index(
-                collection_name=collection_name,
-                field_name="chunk_text",
-                field_schema=models.TextIndexParams(
-                    type=models.TextIndexType.TEXT,
-                    tokenizer=models.TokenizerType.MULTILINGUAL,
-                    lowercase=True
-                )
-            )
-        except Exception:
-            pass
 
     def check_health(self) -> dict:
         try:
@@ -147,10 +202,24 @@ class VectorDBService:
                 )
             )
 
-        self.client.upsert(
-            collection_name=collection_name,
-            points=points
-        )
+        try:
+            self.client.upsert(
+                collection_name=collection_name,
+                points=points
+            )
+        except Exception as e:
+            if "broadcast" in str(e).lower() or "shape" in str(e).lower() or "dimension" in str(e).lower():
+                import logging
+                logger = logging.getLogger("vector_db")
+                logger.warning(f"Vector shape mismatch during upsert: {e}. Recreating collection and retrying...")
+                vec_dim = len(embeddings[0]) if embeddings else 1024
+                self.ensure_collection(vec_dim, force_recreate=True)
+                self.client.upsert(
+                    collection_name=collection_name,
+                    points=points
+                )
+            else:
+                raise
 
     def update_article_status(self, article_id: str, status: str, tenant_id: Optional[str] = None) -> int:
         """

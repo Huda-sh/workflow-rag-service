@@ -1,0 +1,16 @@
+{
+  "article_id": "doc-reindex",
+  "document_id": "doc-reindex",
+  "filename": "test.txt",
+  "title": "Updated Title",
+  "category": "general",
+  "tenant_id": "tenant-1",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-reindex\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-reindex\\content.md",
+  "created_at": "2026-07-27T08:47:28.045740+00:00",
+  "updated_at": "2026-07-27T08:47:28.045740+00:00"
+}
