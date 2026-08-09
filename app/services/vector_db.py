@@ -281,11 +281,13 @@ class VectorDBService:
         tenant_id: Optional[str] = None,
         filter_tags: Optional[List[str]] = None,
         status_filter: str = "active",
-        target_category: Optional[str] = None
+        target_category: Optional[str] = None,
+        article_ids: Optional[List[str]] = None
     ) -> List[models.ScoredPoint]:
         """
         Performs Hybrid Search with mandatory server-side status filter (status == "active")
         and Query Intent Category Score Boosting.
+        Optionally filters by specific article_ids/document_ids.
         """
         collection_name = settings.QDRANT_COLLECTION
 
@@ -309,6 +311,13 @@ class VectorDBService:
                 models.FieldCondition(
                     key="tags",
                     match=models.MatchAny(any=filter_tags)
+                )
+            )
+        if article_ids and len(article_ids) > 0:
+            base_must.append(
+                models.FieldCondition(
+                    key="article_id",
+                    match=models.MatchAny(any=article_ids)
                 )
             )
 

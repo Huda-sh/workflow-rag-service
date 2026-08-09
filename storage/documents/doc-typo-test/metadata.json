@@ -1,0 +1,16 @@
+{
+  "article_id": "doc-typo-test",
+  "document_id": "doc-typo-test",
+  "filename": "leave.txt",
+  "title": "Leave Policy",
+  "category": "general",
+  "tenant_id": "tenant-typo",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-typo-test\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-typo-test\\content.md",
+  "created_at": "2026-08-09T20:15:16.930188+00:00",
+  "updated_at": "2026-08-09T20:15:16.930188+00:00"
+}

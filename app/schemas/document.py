@@ -44,6 +44,7 @@ class SearchRequest(BaseModel):
     limit: Optional[int] = Field(10, description="Number of results to return (default 10)")
     tags: Optional[List[str]] = Field(None, description="Filter by tags")
     status_filter: Optional[str] = Field("active", description="Status filter (default: active)")
+    article_ids: Optional[List[str]] = Field(None, description="Optional list of article/document IDs to restrict search to")
 
 class SearchResultItem(BaseModel):
     chunk_text: str
@@ -69,6 +70,7 @@ class ChatRequest(BaseModel):
     tenant_id: Optional[str] = Field(None, description="Tenant ID filter")
     limit: Optional[int] = Field(10, description="Number of context chunks to retrieve (default 10)")
     tags: Optional[List[str]] = Field(None, description="Filter by tags")
+    article_ids: Optional[List[str]] = Field(None, description="Optional list of article/document IDs to restrict context retrieval to")
 
 class ChatResponse(BaseModel):
     question: str

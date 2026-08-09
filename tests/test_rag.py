@@ -186,3 +186,78 @@ def test_chat_endpoint():
     assert data["question"] == "What is transforming business workflows?"
     assert "answer" in data
     assert len(data["sources"]) > 0
+
+def test_search_and_chat_with_article_ids_filter():
+    """
+    Test that searching and chatting with specific article_ids restricts results to selected files.
+    """
+    file_io1 = io.BytesIO(b"Python language is great for data science and AI development.")
+    client.post(
+        "/index-document",
+        files={"file": ("python.txt", file_io1, "text/plain")},
+        data={"title": "Python Overview", "tenant_id": "tenant-filter", "document_id": "doc-python-101"}
+    )
+
+    file_io2 = io.BytesIO(b"Java language is popular for enterprise microservices.")
+    client.post(
+        "/index-document",
+        files={"file": ("java.txt", file_io2, "text/plain")},
+        data={"title": "Java Overview", "tenant_id": "tenant-filter", "document_id": "doc-java-202"}
+    )
+
+    # 1. Search restricting to Python doc only
+    search_res = client.post(
+        "/search",
+        json={
+            "query": "language",
+            "tenant_id": "tenant-filter",
+            "article_ids": ["doc-python-101"]
+        }
+    )
+    assert search_res.status_code == 200
+    search_data = search_res.json()
+    assert len(search_data["results"]) > 0
+    assert all(item["article_id"] == "doc-python-101" for item in search_data["results"])
+
+    # 2. Chat restricting to Java doc only
+    chat_res = client.post(
+        "/chat",
+        json={
+            "question": "What language is used for enterprise?",
+            "tenant_id": "tenant-filter",
+            "article_ids": ["doc-java-202"]
+        }
+    )
+    assert chat_res.status_code == 200
+    chat_data = chat_res.json()
+    assert len(chat_data["sources"]) > 0
+    assert all(src["article_id"] == "doc-java-202" for src in chat_data["sources"])
+
+def test_typo_correction_in_arabic_normalizer():
+    """
+    Test ArabicNormalizer.correct_typos for repeated characters and common typos.
+    """
+    from app.services.arabic_normalizer import ArabicNormalizer
+    assert ArabicNormalizer.correct_typos("سسسؤال") == "سؤال"
+    assert ArabicNormalizer.correct_typos("استفسااار") == "استفسار"
+    assert ArabicNormalizer.correct_typos("سياسسةة") == "سياسة"
+
+def test_search_with_misspelled_query():
+    """
+    Test that search with misspelled words still returns relevant results due to typo correction.
+    """
+    file_io = io.BytesIO(b"Annual leave entitlement policy details.")
+    client.post(
+        "/index-document",
+        files={"file": ("leave.txt", file_io, "text/plain")},
+        data={"title": "Leave Policy", "tenant_id": "tenant-typo", "document_id": "doc-typo-test"}
+    )
+
+    response = client.post(
+        "/search",
+        json={"query": "Annual leavee", "tenant_id": "tenant-typo"}
+    )
+    assert response.status_code == 200
+    assert len(response.json()["results"]) > 0
+
+

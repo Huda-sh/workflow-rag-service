@@ -25,6 +25,7 @@ from app.services.generation_service import GenerationService
 from app.services.reranker import RerankerService
 from app.services.metadata_db import metadata_db
 from app.services.file_storage import file_storage_service
+from app.services.arabic_normalizer import ArabicNormalizer
 from app.config.settings import settings
 
 router = APIRouter()
@@ -361,15 +362,17 @@ async def search_documents(request: SearchRequest):
     Performs Hybrid search + Server-side status filter ('active') + Intent score boosting + Reranker scoring.
     """
     try:
-        query_vector = embedding_service.get_embedding(request.query)
+        clean_query = ArabicNormalizer.correct_typos(request.query)
+        query_vector = embedding_service.get_embedding(clean_query)
         raw_results = vector_db_service.search_collection(
             query_vector=query_vector,
-            query_text=request.query,
+            query_text=clean_query,
             limit=15,
             tenant_id=request.tenant_id,
             filter_tags=request.tags,
             status_filter=request.status_filter or "active",
-            target_category=request.category
+            target_category=request.category,
+            article_ids=request.article_ids
         )
         
         candidate_dicts = []
@@ -390,7 +393,7 @@ async def search_documents(request: SearchRequest):
                 "score": float(point.score)
             })
             
-        reranked_results = reranker_service.rerank(request.query, candidate_dicts, top_k=request.limit or 10)
+        reranked_results = reranker_service.rerank(clean_query, candidate_dicts, top_k=request.limit or 10)
         formatted_results = [SearchResultItem(**item) for item in reranked_results]
             
         return SearchResponse(
@@ -409,15 +412,17 @@ async def chat_with_documents(request: ChatRequest):
     Retrieves active context chunks via Hybrid search + Reranker pipeline and synthesizes answer using LLM.
     """
     try:
-        query_vector = embedding_service.get_embedding(request.question)
+        clean_question = ArabicNormalizer.correct_typos(request.question)
+        query_vector = embedding_service.get_embedding(clean_question)
         raw_results = vector_db_service.search_collection(
             query_vector=query_vector,
-            query_text=request.question,
+            query_text=clean_question,
             limit=15,
             tenant_id=request.tenant_id,
             filter_tags=request.tags,
             status_filter="active",
-            target_category=request.category
+            target_category=request.category,
+            article_ids=request.article_ids
         )
         
         candidate_dicts = []

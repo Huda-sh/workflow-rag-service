@@ -76,14 +76,35 @@ class ArabicNormalizer:
         return text.strip()
 
     @classmethod
+    def correct_typos(cls, text: str) -> str:
+        """
+        Deduplicates repeated characters and fixes common Arabic typing/spelling mistakes.
+        """
+        if not text:
+            return ""
+
+        # 1. Remove Tatweel (ـ)
+        text = re.sub(r'ـ+', '', text)
+
+        # 2. Deduplicate 2+ repeated Arabic letters (e.g. "سسسؤال" -> "سؤال", "استفسااار" -> "استفسار", "سياسسةة" -> "سياسة")
+        text = re.sub(r'([أإآابتثجحخدذرزسشصضطظعغفقكلمنهويىة])\1+', r'\1', text)
+
+        # 3. Deduplicate general 3+ repeated characters
+        text = re.sub(r'(.)\1{2,}', r'\1', text)
+
+        return text.strip()
+
+    @classmethod
     def normalize(cls, text: str) -> str:
         """
         Normalizes text for fuzzy search indexing & embedding matching.
+        Removes diacritics, corrects typos, normalizes Alef/Yaa/Ta forms, and cleans whitespace.
         """
         if not text:
             return ""
 
         text = cls.clean_readable_text(text)
+        text = cls.correct_typos(text)
 
         # Normalize Alef forms: أ, إ, آ -> ا
         text = re.sub(r'[إأآا]', 'ا', text)
@@ -98,3 +119,4 @@ class ArabicNormalizer:
         text = re.sub(r'\s+', ' ', text)
 
         return text.strip()
+

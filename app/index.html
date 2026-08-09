@@ -358,6 +358,37 @@
             font-weight: 600;
         }
 
+        .file-chip {
+            background: rgba(17, 24, 39, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.4rem 0.75rem;
+            font-size: 0.82rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+
+        .file-chip:hover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .file-chip.selected {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.25);
+            color: #ffffff;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
+        }
+
+        .file-chip input[type="checkbox"] {
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+
         footer {
             text-align: center;
             padding: 1.5rem;
@@ -465,6 +496,24 @@
                 <p class="card-desc">اطرح أسئلتك لتلقي إجابات ذكية مصاغة ومستدل عليها بواسطة نموذج Llama 3.3 70B على Groq.</p>
             </div>
 
+            <!-- 2.1 اختيار المستندات المحددة للبحث -->
+            <div class="file-selector-box" style="background: rgba(31, 41, 55, 0.4); border: 1px solid var(--border-color); border-radius: 0.75rem; padding: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <label style="font-weight: 700; color: var(--text-primary); font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-filter" style="color: var(--primary);"></i>
+                        تحديد الملفات للبحث منها:
+                        <span id="file-selection-count" style="background: rgba(59, 130, 246, 0.2); color: var(--primary); font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">(محدد: 0 من 0)</span>
+                    </label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-sm" type="button" id="select-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">تحديد الكل</button>
+                        <button class="btn btn-sm btn-danger" type="button" id="deselect-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">إلغاء الكل</button>
+                    </div>
+                </div>
+                <div id="file-checkboxes-container" style="display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 140px; overflow-y: auto; padding: 0.25rem;">
+                    <span style="font-size: 0.85rem; color: var(--text-secondary);">جاري تحميل المستندات المتاحة...</span>
+                </div>
+            </div>
+
             <div class="search-container">
                 <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا (مثال: Who is the CEO?)...">
                 <button class="btn" id="chat-btn">
@@ -560,6 +609,11 @@
         const aiAnswerText = document.getElementById('ai-answer-text');
         const sourcesContainer = document.getElementById('sources-container');
 
+        const fileCheckboxesContainer = document.getElementById('file-checkboxes-container');
+        const fileSelectionCount = document.getElementById('file-selection-count');
+        const selectAllFilesBtn = document.getElementById('select-all-files-btn');
+        const deselectAllFilesBtn = document.getElementById('deselect-all-files-btn');
+
         const refreshDocsBtn = document.getElementById('refresh-docs-btn');
         const docsListBody = document.getElementById('docs-list-body');
 
@@ -641,9 +695,42 @@
                 const res = await fetch('/documents');
                 const docs = await res.json();
                 docsListBody.innerHTML = '';
+                fileCheckboxesContainer.innerHTML = '';
+
                 if (!docs || docs.length === 0) {
                     docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--text-secondary);">لا توجد مستندات مخزنة حالياً. قم برفع مستند من الأعلى.</td></tr>`;
+                    fileCheckboxesContainer.innerHTML = `<span style="font-size:0.85rem; color: var(--text-secondary);">لا توجد مستندات متاحة.</span>`;
                     return;
+                }
+
+                function updateSelectionCount() {
+                    const allBoxes = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]');
+                    const checkedBoxes = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]:checked');
+                    fileSelectionCount.textContent = `(محدد: ${checkedBoxes.length} من ${allBoxes.length})`;
+                }
+
+                const activeDocs = docs.filter(d => d.status === 'active');
+                if (activeDocs.length === 0) {
+                    fileCheckboxesContainer.innerHTML = `<span style="font-size:0.85rem; color: var(--text-secondary);">لا توجد مستندات نشطة متاحة للبحث.</span>`;
+                    updateSelectionCount();
+                } else {
+                    activeDocs.forEach(doc => {
+                        const chip = document.createElement('label');
+                        chip.className = 'file-chip selected';
+                        chip.innerHTML = `
+                            <input type="checkbox" name="selected-files" value="${doc.article_id}" checked>
+                            <i class="fa-regular fa-file-code" style="color: var(--primary);"></i>
+                            <span>${doc.title}</span>
+                            <span style="font-size:0.75rem; color: var(--text-secondary);">(${doc.category})</span>
+                        `;
+                        const cb = chip.querySelector('input');
+                        cb.addEventListener('change', () => {
+                            chip.classList.toggle('selected', cb.checked);
+                            updateSelectionCount();
+                        });
+                        fileCheckboxesContainer.appendChild(chip);
+                    });
+                    updateSelectionCount();
                 }
 
                 docs.forEach(doc => {
@@ -673,8 +760,29 @@
                 });
             } catch (err) {
                 docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--danger);">خطأ في جلب المستندات: ${err.message}</td></tr>`;
+                fileCheckboxesContainer.innerHTML = `<span style="font-size:0.85rem; color: var(--danger);">خطأ في تحميل المستندات.</span>`;
             }
         }
+
+        selectAllFilesBtn.addEventListener('click', () => {
+            const chips = fileCheckboxesContainer.querySelectorAll('.file-chip');
+            chips.forEach(chip => {
+                const cb = chip.querySelector('input');
+                if (cb) { cb.checked = true; chip.classList.add('selected'); }
+            });
+            const all = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]');
+            fileSelectionCount.textContent = `(محدد: ${all.length} من ${all.length})`;
+        });
+
+        deselectAllFilesBtn.addEventListener('click', () => {
+            const chips = fileCheckboxesContainer.querySelectorAll('.file-chip');
+            chips.forEach(chip => {
+                const cb = chip.querySelector('input');
+                if (cb) { cb.checked = false; chip.classList.remove('selected'); }
+            });
+            const all = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]');
+            fileSelectionCount.textContent = `(محدد: 0 من ${all.length})`;
+        });
 
         async function toggleDocStatus(artId, newStatus) {
             try {
@@ -717,6 +825,9 @@
             const query = chatQuery.value.trim();
             if (!query) return;
 
+            const checkedBoxes = Array.from(document.querySelectorAll('input[name="selected-files"]:checked'));
+            const selectedArticleIds = checkedBoxes.map(cb => cb.value);
+
             chatBtn.disabled = true;
             chatBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
             noChatYet.style.display = 'none';
@@ -724,14 +835,20 @@
             aiAnswerText.innerHTML = "جاري استخراج وتنسيق الإجابة بواسطة Llama 3.3 70B...";
             sourcesContainer.innerHTML = "";
 
+            const reqBody = {
+                question: query,
+                tenant_id: docTenant.value || 'default'
+            };
+
+            if (selectedArticleIds.length > 0) {
+                reqBody.article_ids = selectedArticleIds;
+            }
+
             try {
                 const res = await fetch('/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        question: query,
-                        tenant_id: docTenant.value || 'default'
-                    })
+                    body: JSON.stringify(reqBody)
                 });
                 const data = await res.json();
 

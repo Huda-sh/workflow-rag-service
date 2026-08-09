@@ -108,21 +108,22 @@ class GenerationService:
         ])
 
         system_prompt = (
-            "You are a strict Retrieval-Augmented Generation (RAG) assistant.\n\n"
-            "STRICT RULES:\n"
-            "1. Answer ONLY from the provided context. Do NOT add external assumptions or unverified facts.\n"
-            "2. NEVER infer or invent domain-specific terms (such as salaries, contracts, shifts, or rates) unless they are explicitly present in the context and relevant to the user query.\n"
-            "3. NEVER translate proper names or technical terms unless explicitly requested. Preserve all proper names (e.g., 'Karim El-Sayed') exactly as written in the context.\n"
-            "4. If the requested information is not explicitly found in the provided context, reply:\n"
-            "   'The requested information is not available in the indexed documents.'\n"
-            "5. Answer in the same language as the user's question (if asked in English, answer in English; if asked in Arabic, answer in Arabic).\n"
-            "6. Return ONLY the direct, clear, and concise answer citing the source document title and category."
+            "You are an expert Retrieval-Augmented Generation (RAG) assistant.\n\n"
+            "STRICT GUIDELINES:\n"
+            "1. GROUNDING & ACCURACY: Answer ONLY using facts directly stated in the provided context. Do NOT fabricate, assume, or invent unverified facts.\n"
+            "2. TYPO TOLERANCE: User questions may contain typos, spelling mistakes, or letter variations. Intelligently infer the intended question and answer accurately based on the context.\n"
+            "3. RICH FORMATTING: Format your response using clean, structured Markdown (use bold text for key terms, bullet points for lists, and Markdown tables for structured data when applicable).\n"
+            "4. PROPER NAMES & TERMS: Preserve proper names, numbers, codes, and technical terms exactly as written in the context.\n"
+            "5. LANGUAGE & CITATIONS: Respond in the exact same language as the user's question (Arabic for Arabic queries, English for English queries). Conclude your response with a clear citation of the source document title(s).\n"
+            "6. MISSING INFORMATION: If the requested information is not present in the provided context, respond politely:\n"
+            "   - In English: 'The requested information is not available in the indexed documents.'\n"
+            "   - In Arabic: 'المعلومات المطلوبة غير متوفرة في المستندات المفهرسة.'"
         )
 
         user_prompt = (
-            f"Context:\n{context_text}\n\n"
-            f"Question:\n{question}\n\n"
-            f"Provide the exact, direct answer found in the context in the same language as the question, citing the source document title."
+            f"Context Documents:\n{context_text}\n\n"
+            f"User Question:\n{question}\n\n"
+            f"Please provide a well-structured, precise, and accurate answer in the same language as the question, citing the source document title."
         )
 
         norm_question = ArabicNormalizer.normalize(question)
@@ -159,11 +160,11 @@ class GenerationService:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            "temperature": 0.0,
-            "top_p": 0.1
+            "temperature": 0.1,
+            "top_p": 0.2
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=60.0) as client:
             try:
                 response = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
                 response.raise_for_status()
