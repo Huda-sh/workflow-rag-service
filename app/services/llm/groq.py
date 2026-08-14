@@ -1,0 +1,58 @@
+import httpx
+import json
+import re
+import logging
+from typing import Dict, Any
+
+from app.config.settings import settings
+from app.services.llm.base import LLMProvider
+
+logger = logging.getLogger("groq_provider")
+
+class GroqProvider(LLMProvider):
+    """
+    Groq Cloud / OpenAI-compatible API LLM Provider implementation.
+    """
+
+    def __init__(self, api_key: str = None, model: str = None, base_url: str = None):
+        self.api_key = api_key or settings.LLM_API_KEY
+        self.model = model or settings.LLM_MODEL
+        self.base_url = (base_url or settings.LLM_BASE_URL).rstrip("/")
+
+    async def generate_json(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        if not self.api_key:
+            raise ValueError("LLM_API_KEY is not configured.")
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            "temperature": 0.1,
+            "top_p": 0.2
+        }
+
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
+            response.raise_for_status()
+            data = response.json()
+            raw_text = data["choices"][0]["message"]["content"].strip()
+
+        # Clean markdown wrappers if present
+        clean_json_str = raw_text
+        if "```" in raw_text:
+            match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', raw_text)
+            if match:
+                clean_json_str = match.group(1).strip()
+
+        try:
+            return json.loads(clean_json_str)
+        except json.JSONDecodeError as e:
+            logger.error("Failed to parse JSON from LLM response: %s", raw_text)
+            raise ValueError(f"Invalid JSON returned by LLM: {str(e)}") from e

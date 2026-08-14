@@ -16,6 +16,8 @@ from app.schemas.document import (
     ChatResponse,
     HealthResponse
 )
+from app.schemas.ai_workflow import AIWorkflowRequest, AIWorkflowResponse
+from app.services.ai_workflow.service import AIWorkflowCompilerService
 
 from app.services.document_processor import DocumentProcessor
 from app.services.chunking_strategies.strategy_registry import strategy_registry
@@ -458,3 +460,23 @@ async def chat_with_documents(request: ChatRequest):
             status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error processing chat request: {str(e)}"
         )
+
+ai_workflow_compiler_service = AIWorkflowCompilerService()
+
+@router.post("/api/v1/ai/workflows/generate", response_model=AIWorkflowResponse, status_code=http_status.HTTP_200_OK)
+@router.post("/generate-workflow", response_model=AIWorkflowResponse, status_code=http_status.HTTP_200_OK)
+async def generate_ai_workflow(request: AIWorkflowRequest):
+    """
+    AI Workflow Compiler Endpoint:
+    Translates non-technical business intent into a fully validated, structural Workflow JSON Definition
+    (trigger, nodes, edges, variables, settings). Does NOT persist the workflow to database.
+    """
+    try:
+        response = await ai_workflow_compiler_service.compile_workflow(request)
+        return response
+    except Exception as e:
+        raise HTTPException(
+            status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error compiling AI workflow definition: {str(e)}"
+        )
+

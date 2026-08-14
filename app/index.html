@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>منصة RAG الذكية لفهرسة المستندات والمحادثة</title>
+    <title>منصة الذكاء الاصطناعي - AI Workflow Compiler & RAG System</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -19,6 +19,7 @@
             --text-secondary: #9ca3af;
             --success: #10b981;
             --danger: #ef4444;
+            --warning: #f59e0b;
         }
 
         * {
@@ -56,70 +57,81 @@
         }
 
         header {
-            background: rgba(17, 24, 39, 0.8);
+            background: rgba(17, 24, 39, 0.85);
             backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border-color);
-            padding: 1.25rem 2rem;
+            padding: 1rem 2rem;
             position: sticky;
             top: 0;
             z-index: 100;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
         }
 
         .logo {
             display: flex;
             align-items: center;
             gap: 0.75rem;
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             font-weight: 800;
             background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
 
-        .badge-status {
-            background: rgba(16, 185, 129, 0.1);
-            color: var(--success);
-            border: 1px solid rgba(16, 185, 129, 0.2);
-            padding: 0.3rem 0.85rem;
-            border-radius: 9999px;
-            font-size: 0.85rem;
-            font-weight: 600;
+        .nav-tabs {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(31, 41, 55, 0.6);
+            padding: 0.3rem;
+            border-radius: 0.75rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-tab {
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.4rem;
         }
 
-        .pulse-dot {
-            width: 8px;
-            height: 8px;
-            background-color: var(--success);
-            border-radius: 50%;
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-            animation: pulse 1.5s infinite;
-        }
-
-        @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        .nav-tab.active {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
         }
 
         main {
             flex: 1;
-            max-width: 1250px;
+            max-width: 1280px;
             width: 100%;
             margin: 2rem auto;
             padding: 0 1.5rem;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 2rem;
         }
 
         @media (max-width: 968px) {
-            main { grid-template-columns: 1fr; }
+            .tab-content.active { grid-template-columns: 1fr; }
         }
 
         .card {
@@ -153,33 +165,6 @@
             line-height: 1.5;
         }
 
-        .dropzone {
-            border: 2px dashed var(--primary);
-            border-radius: 0.75rem;
-            padding: 2.5rem 1.5rem;
-            text-align: center;
-            background: rgba(59, 130, 246, 0.03);
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .dropzone:hover, .dropzone.dragover {
-            background: rgba(59, 130, 246, 0.08);
-            border-color: var(--accent);
-            transform: translateY(-2px);
-        }
-
-        .dropzone i {
-            font-size: 2.5rem;
-            color: var(--primary);
-        }
-
-        .file-input { display: none; }
-
         .form-group {
             display: flex;
             flex-direction: column;
@@ -198,7 +183,7 @@
             color: var(--text-secondary);
         }
 
-        input, select {
+        input, select, textarea {
             background: rgba(31, 41, 55, 0.6);
             border: 1px solid var(--border-color);
             border-radius: 0.5rem;
@@ -209,7 +194,12 @@
             transition: border-color 0.2s ease;
         }
 
-        input:focus, select:focus {
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        input:focus, select:focus, textarea:focus {
             border-color: var(--primary);
             box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
         }
@@ -236,6 +226,17 @@
             box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
         }
 
+        .btn-secondary {
+            background: rgba(31, 41, 55, 0.8);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(55, 65, 81, 0.9);
+        }
+
         .btn-danger {
             background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
             box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
@@ -253,6 +254,22 @@
             box-shadow: none;
             transform: none;
         }
+
+        .dropzone {
+            border: 2px dashed var(--primary);
+            border-radius: 0.75rem;
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            background: rgba(59, 130, 246, 0.03);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .file-input { display: none; }
 
         .status-box {
             background-color: #030712;
@@ -274,90 +291,6 @@
         .status-line.error { color: #ef4444; }
         .status-line.info { color: #3b82f6; }
 
-        .search-container {
-            display: flex;
-            gap: 0.75rem;
-        }
-
-        .search-container input { flex: 1; }
-
-        .chat-output-card {
-            border: 1px solid var(--border-color);
-            background: rgba(17, 24, 39, 0.7);
-            border-radius: 0.75rem;
-            padding: 1.25rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-        }
-
-        .ai-answer-header {
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--success);
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .ai-answer-body {
-            line-height: 1.8;
-            font-size: 0.95rem;
-            color: var(--text-primary);
-            direction: rtl;
-        }
-
-        .ai-answer-body table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1rem 0;
-            font-size: 0.9rem;
-        }
-
-        .ai-answer-body th, .ai-answer-body td {
-            border: 1px solid var(--border-color);
-            padding: 0.5rem 0.75rem;
-            text-align: right;
-        }
-
-        .ai-answer-body th {
-            background-color: rgba(59, 130, 246, 0.15);
-            color: var(--primary);
-        }
-
-        .docs-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-        }
-
-        .docs-table th, .docs-table td {
-            border: 1px solid var(--border-color);
-            padding: 0.75rem;
-            text-align: right;
-        }
-
-        .docs-table th {
-            background: rgba(31, 41, 55, 0.8);
-            color: var(--primary);
-        }
-
-        .badge-active {
-            background: rgba(16, 185, 129, 0.15);
-            color: var(--success);
-            padding: 0.2rem 0.5rem;
-            border-radius: 0.25rem;
-            font-weight: 600;
-        }
-
-        .badge-inactive {
-            background: rgba(239, 68, 68, 0.15);
-            color: var(--danger);
-            padding: 0.2rem 0.5rem;
-            border-radius: 0.25rem;
-            font-weight: 600;
-        }
-
         .file-chip {
             background: rgba(17, 24, 39, 0.8);
             border: 1px solid var(--border-color);
@@ -372,21 +305,53 @@
             transition: all 0.2s ease;
         }
 
-        .file-chip:hover {
-            border-color: var(--primary);
-            background: rgba(59, 130, 246, 0.1);
+        .file-chip:hover { border-color: var(--primary); background: rgba(59, 130, 246, 0.1); }
+        .file-chip.selected { border-color: var(--primary); background: rgba(59, 130, 246, 0.25); color: #ffffff; box-shadow: 0 0 8px rgba(59, 130, 246, 0.3); }
+
+        .node-card {
+            background: rgba(17, 24, 39, 0.9);
+            border: 1px solid var(--border-color);
+            border-right: 4px solid var(--primary);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
         }
 
-        .file-chip.selected {
-            border-color: var(--primary);
-            background: rgba(59, 130, 246, 0.25);
-            color: #ffffff;
-            box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
+        .node-type-badge {
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--accent);
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 700;
         }
 
-        .file-chip input[type="checkbox"] {
-            cursor: pointer;
-            accent-color: var(--primary);
+        .edge-item {
+            background: rgba(31, 41, 55, 0.5);
+            border: 1px dashed var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .json-pre {
+            background: #030712;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.82rem;
+            color: #38bdf8;
+            max-height: 350px;
+            overflow-y: auto;
+            direction: ltr;
+            text-align: left;
         }
 
         footer {
@@ -404,191 +369,514 @@
 
     <header>
         <div class="logo">
-            <i class="fa-solid fa-brain"></i>
-            <span>منصة RAG الذكية لفهرسة المستندات والمحادثة (Production Mode)</span>
+            <i class="fa-solid fa-microchip"></i>
+            <span>منصة الذكاء الاصطناعي الشاملة (AI Microservice Platform)</span>
         </div>
-        <div class="badge-status">
-            <span class="pulse-dot"></span>
-            <span>تخزين دائم على القرص الصلب (Local Disk Persistence) نشط</span>
+        <div class="nav-tabs">
+            <button class="nav-tab active" id="tab-workflow-btn" onclick="switchTab('workflow')">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                ⚡ منشئ الوورك فلو بالذكاء الاصطناعي
+            </button>
+            <button class="nav-tab" id="tab-rag-btn" onclick="switchTab('rag')">
+                <i class="fa-solid fa-database"></i>
+                🧠 مستندات ومحادثة RAG
+            </button>
         </div>
     </header>
 
     <main>
-        <!-- 1. رفع وفهرسة المستندات -->
-        <section class="card">
-            <div>
-                <h2 class="card-title">
-                    <i class="fa-solid fa-cloud-arrow-up"></i>
-                    1. رفع وفهرسة الملفات (PDF / DOCX / TXT)
-                </h2>
-                <p class="card-desc">رفع المستندات وتفكيكها، وتخزين نصوصها والمتجهات بدوام دائم على القرص الصلب (`qdrant_storage` و `storage/documents`).</p>
-            </div>
-
-            <div class="dropzone" id="dropzone">
-                <i class="fa-solid fa-file-pdf"></i>
-                <div id="dropzone-text">
-                    <p style="font-weight: 700;">اسحب الملف هنا أو اضغط للاختيار</p>
-                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">يدعم PDF (OpenDataLoader PDF), DOCX, TXT</p>
-                </div>
-                <input type="file" id="file-input" class="file-input" accept=".pdf,.docx,.txt">
-            </div>
-
-            <div id="file-details" style="display: none; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--success);">
-                <i class="fa-regular fa-file-lines"></i>
-                <span id="selected-file-name">اسم الملف.pdf</span>
-                <span style="color: var(--text-secondary); font-size: 0.8rem;" id="selected-file-size">(0 KB)</span>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="doc-title">عنوان المستند (اختياري)</label>
-                    <input type="text" id="doc-title" placeholder="عنوان المستند...">
-                </div>
-                <div class="form-group">
-                    <label for="doc-category">فئة المستند / Category Strategy</label>
-                    <select id="doc-category">
-                        <option value="Policy" selected>Policy (سياسات وقوانين)</option>
-                        <option value="Procedure">Procedure (إجراءات ودليل عمل)</option>
-                        <option value="FAQ">FAQ (أسئلة شائعة)</option>
-                        <option value="Troubleshooting guide">Troubleshooting guide (دليل حل المشاكل)</option>
-                        <option value="Table">Table (جداول وقوائم)</option>
-                        <option value="general">General (عام)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="doc-tenant">معرّف المستأجر / Tenant ID</label>
-                    <input type="text" id="doc-tenant" value="default">
-                </div>
-                <div class="form-group">
-                    <label for="doc-tags">الوسوم / Tags (تفصل بينها فاصلة)</label>
-                    <input type="text" id="doc-tags" placeholder="مثال: عقود, درجات">
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="doc-id">معرّف المستند / Document ID</label>
-                <input type="text" id="doc-id" placeholder="تلقائي إن ترك فارغاً">
-            </div>
-
-            <button class="btn" id="upload-btn" disabled>
-                <i class="fa-solid fa-microchip"></i>
-                ابدأ استخراج النصوص والفهرسة
-            </button>
-
-            <div>
-                <label>سجل معالجة المستند (Logs):</label>
-                <div class="status-box" id="console-logs">
-                    <div class="status-line info">> بانتظار رفع ملف لبدء الفهرسة...</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. طرح الأسئلة والمحادثة -->
-        <section class="card">
-            <div>
-                <h2 class="card-title">
-                    <i class="fa-solid fa-comments"></i>
-                    2. طرح الأسئلة والمحادثة الذكية
-                </h2>
-                <p class="card-desc">اطرح أسئلتك لتلقي إجابات ذكية مصاغة ومستدل عليها بواسطة نموذج Llama 3.3 70B على Groq.</p>
-            </div>
-
-            <!-- 2.1 اختيار المستندات المحددة للبحث -->
-            <div class="file-selector-box" style="background: rgba(31, 41, 55, 0.4); border: 1px solid var(--border-color); border-radius: 0.75rem; padding: 1rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                    <label style="font-weight: 700; color: var(--text-primary); font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
-                        <i class="fa-solid fa-filter" style="color: var(--primary);"></i>
-                        تحديد الملفات للبحث منها:
-                        <span id="file-selection-count" style="background: rgba(59, 130, 246, 0.2); color: var(--primary); font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">(محدد: 0 من 0)</span>
-                    </label>
-                    <div style="display: flex; gap: 0.5rem;">
-                        <button class="btn btn-sm" type="button" id="select-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">تحديد الكل</button>
-                        <button class="btn btn-sm btn-danger" type="button" id="deselect-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">إلغاء الكل</button>
-                    </div>
-                </div>
-                <div id="file-checkboxes-container" style="display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 140px; overflow-y: auto; padding: 0.25rem;">
-                    <span style="font-size: 0.85rem; color: var(--text-secondary);">جاري تحميل المستندات المتاحة...</span>
-                </div>
-            </div>
-
-            <div class="search-container">
-                <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا (مثال: Who is the CEO?)...">
-                <button class="btn" id="chat-btn">
-                    <i class="fa-solid fa-paper-plane"></i>
-                    إرسال
-                </button>
-            </div>
-
-            <div class="chat-output-card" id="chat-result-card" style="display: none;">
-                <div class="ai-answer-header">
-                    <i class="fa-solid fa-robot"></i>
-                    <span>الإجابة الذكية المنظمة (Llama 3.3 70B Answer):</span>
-                </div>
-                <div class="ai-answer-body" id="ai-answer-text">
-                    بانتظار السؤال...
-                </div>
-
-                <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem;">
-                    <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
-                        <i class="fa-solid fa-link"></i> المصادر والأجزاء المفهرسة المسترجعة:
-                    </div>
-                    <div id="sources-container" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 250px; overflow-y: auto;">
-                    </div>
-                </div>
-            </div>
-
-            <div id="no-chat-yet" style="text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.9rem;">
-                <i class="fa-solid fa-comment-dots" style="font-size: 2rem; margin-bottom: 0.5rem; display: block; opacity: 0.5;"></i>
-                لم تقم بطرح أي سؤال بعد. اكتب سؤالك أعلاه واضغط على إرسال.
-            </div>
-        </section>
-
-        <!-- 3. المستندات المخزنة دائمياً على القرص -->
-        <section class="card card-full">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+        <!-- ========================================================================= -->
+        <!-- TAB 1: AI WORKFLOW COMPILER -->
+        <!-- ========================================================================= -->
+        <div id="tab-workflow" class="tab-content active">
+            <!-- 1.1 مدخلات متطلبات الأعمال -->
+            <section class="card">
                 <div>
                     <h2 class="card-title">
-                        <i class="fa-solid fa-database"></i>
-                        3. إدارة المستندات والمقالات المفهرسة دائمياً على القرص (`storage/documents.db`)
+                        <i class="fa-solid fa-diagram-project" style="color: var(--accent);"></i>
+                        1. إدخال متطلبات العملية (Business Intent)
                     </h2>
-                    <p class="card-desc">عرض وتصفح المستندات المخزنة بدوام دائم، تغيير حالتها، أو حذفها نهائياً بـ Cascade Delete.</p>
+                    <p class="card-desc">أدخل هدف وتفاصيل العملية التي ترغب بأتمتتها بلغة عمل بسيطة، وسيتم تحويلها وتدقيقها هيكلياً تلقائياً.</p>
                 </div>
-                <button class="btn btn-sm" id="refresh-docs-btn">
-                    <i class="fa-solid fa-rotate"></i> تحديث القائمة
-                </button>
-            </div>
 
-            <div style="overflow-x: auto;">
-                <table class="docs-table">
-                    <thead>
-                        <tr>
-                            <th>معرف المقال / Article ID</th>
-                            <th>العنوان</th>
-                            <th>الفئة</th>
-                            <th>الحالة</th>
-                            <th>عدد القطع (Chunks)</th>
-                            <th>تاريخ الإنشاء</th>
-                            <th>الإجراءات</th>
-                        </tr>
-                    </thead>
-                    <tbody id="docs-list-body">
-                        <tr>
-                            <td colspan="7" style="text-align: center; color: var(--text-secondary);">جاري جلب القائمة...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                <div class="form-group">
+                    <label for="wf-prompt">وصف العملية بالكامل / البرومبت (Workflow Prompt) *</label>
+                    <textarea id="wf-prompt" rows="6" placeholder="اكتب هنا برومبت شامل يشرح العملية، مثلاً: عندما يقوم الموظف بتعبئة طلب إجازة، قم بفحص المدة، إذا كانت أكبر من 5 أيام أرسل طلب موافقة للمدير العام عبر البريد الإلكتروني، وإلا أرسل موافقة تلقائية مع إشعار HR عبر سلاك."></textarea>
+                </div>
+
+                <div style="display: flex; gap: 0.75rem;">
+                    <button class="btn" id="compile-wf-btn" style="flex: 1;">
+                        <i class="fa-solid fa-play"></i>
+                        ⚡ توليد وتدقيق الوورك فلو بالذكاء الاصطناعي
+                    </button>
+                    <button class="btn btn-secondary" id="fill-demo-wf-btn" type="button">
+                        <i class="fa-solid fa-lightbulb"></i> نموذج تجريبي
+                    </button>
+                </div>
+            </section>
+
+            <!-- 1.2 مخرجات ومعاينة الوورك فلو المفهرس -->
+            <section class="card">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-code-compare" style="color: var(--success);"></i>
+                        2. معاينة وتدقيق الهيكل المُولد (Workflow Definition Preview)
+                    </h2>
+                    <p class="card-desc">عرض الهيكل البرمجي المولد بـ Semantic Node IDs والعقد والوصلات الجاهزة للاعتتماد والنشر.</p>
+                </div>
+
+                <div id="wf-empty-state" style="text-align: center; padding: 3rem 1rem; color: var(--text-secondary);">
+                    <i class="fa-solid fa-gears" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.4;"></i>
+                    <p>قم بتعبئة متطلبات العملية واضغط على "توليد وتدقيق الوورك فلو" لعرض المعاينة المباشرة.</p>
+                </div>
+
+                <div id="wf-result-container" style="display: none; flex-direction: column; gap: 1.25rem;">
+                    <!-- Badges Bar -->
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;" id="wf-badges-bar">
+                    </div>
+
+                    <!-- Nodes & Graph View -->
+                    <div>
+                        <label style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; display: block;">
+                            <i class="fa-solid fa-cubes"></i> العقد والمراحل (Trigger & Nodes):
+                        </label>
+                        <div id="wf-nodes-list"></div>
+                    </div>
+
+                    <!-- Edges Connections -->
+                    <div>
+                        <label style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; display: block;">
+                            <i class="fa-solid fa-diagram-next"></i> الوصلات المسارية (Edges & Branches):
+                        </label>
+                        <div id="wf-edges-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+                    </div>
+
+                    <!-- Raw JSON Payload -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                            <label style="font-weight: 700; color: var(--text-primary);">
+                                <i class="fa-solid fa-brackets-curly"></i> الحمولة الجاهزة للإرسال (JSON Payload for `POST /workflows`):
+                            </label>
+                            <button class="btn btn-sm btn-secondary" onclick="copyWfJson()"><i class="fa-solid fa-copy"></i> نسخ JSON</button>
+                        </div>
+                        <pre class="json-pre" id="wf-json-preview"></pre>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 2: RAG KNOWLEDGE BASE SYSTEM -->
+        <!-- ========================================================================= -->
+        <div id="tab-rag" class="tab-content">
+            <!-- 2.1 رفع وفهرسة المستندات -->
+            <section class="card">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        1. رفع وفهرسة الملفات (PDF / DOCX / TXT)
+                    </h2>
+                    <p class="card-desc">رفع المستندات وتفكيكها، وتخزين نصوصها والمتجهات بدوام دائم على القرص الصلب (`qdrant_storage` و `storage/documents`).</p>
+                </div>
+
+                <div class="dropzone" id="dropzone">
+                    <i class="fa-solid fa-file-pdf" style="font-size: 2.5rem; color: var(--primary);"></i>
+                    <div id="dropzone-text">
+                        <p style="font-weight: 700;">اسحب الملف هنا أو اضغط للاختيار</p>
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">يدعم PDF, DOCX, TXT</p>
+                    </div>
+                    <input type="file" id="file-input" class="file-input" accept=".pdf,.docx,.txt">
+                </div>
+
+                <div id="file-details" style="display: none; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--success);">
+                    <i class="fa-regular fa-file-lines"></i>
+                    <span id="selected-file-name">اسم الملف.pdf</span>
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;" id="selected-file-size">(0 KB)</span>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="doc-title">عنوان المستند (اختياري)</label>
+                        <input type="text" id="doc-title" placeholder="عنوان المستند...">
+                    </div>
+                    <div class="form-group">
+                        <label for="doc-category">فئة المستند / Category Strategy</label>
+                        <select id="doc-category">
+                            <option value="Policy" selected>Policy (سياسات وقوانين)</option>
+                            <option value="Procedure">Procedure (إجراءات ودليل عمل)</option>
+                            <option value="FAQ">FAQ (أسئلة شائعة)</option>
+                            <option value="Troubleshooting guide">Troubleshooting guide (دليل حل المشاكل)</option>
+                            <option value="Table">Table (جداول وقوائم)</option>
+                            <option value="general">General (عام)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="doc-tenant">معرّف المستأجر / Tenant ID</label>
+                        <input type="text" id="doc-tenant" value="default">
+                    </div>
+                    <div class="form-group">
+                        <label for="doc-tags">الوسوم / Tags (تفصل بينها فاصلة)</label>
+                        <input type="text" id="doc-tags" placeholder="مثال: عقود, درجات">
+                    </div>
+                </div>
+
+                <button class="btn" id="upload-btn" disabled>
+                    <i class="fa-solid fa-microchip"></i>
+                    ابدأ استخراج النصوص والفهرسة
+                </button>
+
+                <div>
+                    <label>سجل معالجة المستند (Logs):</label>
+                    <div class="status-box" id="console-logs">
+                        <div class="status-line info">> بانتظار رفع ملف لبدء الفهرسة...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2.2 طرح الأسئلة والمحادثة -->
+            <section class="card">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-comments"></i>
+                        2. طرح الأسئلة والمحادثة الذكية
+                    </h2>
+                    <p class="card-desc">اطرح أسئلتك لتلقي إجابات ذكية مصاغة ومستدل عليها بواسطة نموذج Llama 3.3 70B على Groq.</p>
+                </div>
+
+                <!-- 2.2.1 اختيار المستندات المحددة للبحث -->
+                <div class="file-selector-box" style="background: rgba(31, 41, 55, 0.4); border: 1px solid var(--border-color); border-radius: 0.75rem; padding: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label style="font-weight: 700; color: var(--text-primary); font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-filter" style="color: var(--primary);"></i>
+                            تحديد الملفات للبحث منها:
+                            <span id="file-selection-count" style="background: rgba(59, 130, 246, 0.2); color: var(--primary); font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">(محدد: 0 من 0)</span>
+                        </label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-sm" type="button" id="select-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">تحديد الكل</button>
+                            <button class="btn btn-sm btn-danger" type="button" id="deselect-all-files-btn" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">إلغاء الكل</button>
+                        </div>
+                    </div>
+                    <div id="file-checkboxes-container" style="display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 140px; overflow-y: auto; padding: 0.25rem;">
+                        <span style="font-size: 0.85rem; color: var(--text-secondary);">جاري تحميل المستندات المتاحة...</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.75rem;">
+                    <input type="text" id="chat-query" placeholder="اكتب سؤالك هنا..." style="flex: 1;">
+                    <button class="btn" id="chat-btn">
+                        <i class="fa-solid fa-paper-plane"></i> إرسال
+                    </button>
+                </div>
+
+                <div class="chat-output-card" id="chat-result-card" style="display: none; border: 1px solid var(--border-color); background: rgba(17, 24, 39, 0.7); border-radius: 0.75rem; padding: 1.25rem; flex-direction: column; gap: 1rem;">
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--success); display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-robot"></i>
+                        <span>الإجابة الذكية المنظمة (Llama 3.3 70B Answer):</span>
+                    </div>
+                    <div id="ai-answer-text" style="line-height: 1.8; font-size: 0.95rem; color: var(--text-primary);">
+                        بانتظار السؤال...
+                    </div>
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem;">
+                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                            <i class="fa-solid fa-link"></i> المصادر المسترجعة:
+                        </div>
+                        <div id="sources-container" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 250px; overflow-y: auto;"></div>
+                    </div>
+                </div>
+
+                <div id="no-chat-yet" style="text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.9rem;">
+                    <i class="fa-solid fa-comment-dots" style="font-size: 2rem; margin-bottom: 0.5rem; display: block; opacity: 0.5;"></i>
+                    لم تقم بطرح أي سؤال بعد. اكتب سؤالك أعلاه واضغط على إرسال.
+                </div>
+            </section>
+
+            <!-- 2.3 جدول إدارة المستندات -->
+            <section class="card card-full">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-database"></i>
+                            3. إدارة المستندات والمقالات المفهرسة دائمياً
+                        </h2>
+                        <p class="card-desc">تصفح المستندات وتغيير حالتها أو حذفها نهائياً.</p>
+                    </div>
+                    <button class="btn btn-sm" id="refresh-docs-btn">
+                        <i class="fa-solid fa-rotate"></i> تحديث القائمة
+                    </button>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+                        <thead>
+                            <tr style="background: rgba(31, 41, 55, 0.8); color: var(--primary);">
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">Article ID</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">العنوان</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">الفئة</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">الحالة</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">القطع</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">التاريخ</th>
+                                <th style="padding: 0.75rem; border: 1px solid var(--border-color); text-align: right;">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="docs-list-body">
+                            <tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">جاري جلب القائمة...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
     </main>
 
     <footer>
-        نظام RAG مخصص ومصمم وفق أعلى معايير التخزين الدائم والبحث الدلالي © 2026
+        منصة الذكاء الاصطناعي الشاملة © 2026
     </footer>
 
     <script>
+        // Tab Switcher Logic
+        function switchTab(tabName) {
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            if (tabName === 'workflow') {
+                document.getElementById('tab-workflow-btn').classList.add('active');
+                document.getElementById('tab-workflow').classList.add('active');
+            } else {
+                document.getElementById('tab-rag-btn').classList.add('active');
+                document.getElementById('tab-rag').classList.add('active');
+            }
+        }
+
+        // =========================================================================
+        // AI WORKFLOW COMPILER JS
+        // =========================================================================
+        const compileWfBtn = document.getElementById('compile-wf-btn');
+        const fillDemoWfBtn = document.getElementById('fill-demo-wf-btn');
+        const wfPromptInput = document.getElementById('wf-prompt');
+
+        const wfEmptyState = document.getElementById('wf-empty-state');
+        const wfResultContainer = document.getElementById('wf-result-container');
+        const wfBadgesBar = document.getElementById('wf-badges-bar');
+        const wfNodesList = document.getElementById('wf-nodes-list');
+        const wfEdgesList = document.getElementById('wf-edges-list');
+        const wfJsonPreview = document.getElementById('wf-json-preview');
+
+        let lastCompiledJson = null;
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        fillDemoWfBtn.addEventListener('click', () => {
+            wfPromptInput.value = "عندما يقوم الموظف بتقديم طلب إجازة عبر النموذج، قم بإرسال بريد تأكيد الاستلام فوراً إلى الموظف عبر {{trigger.email}}.\nإذا كانت مدة الإجازة أكبر من 5 أيام، أرسل مهمة مراجعة وموافقة للمدير العام.\nفي حال موافقة المدير، أرسل بريد تأكيد للموظف وإشعار لـ HR.\nفي حال رفض المدير، أرسل بريد اعتذار للموظف.\nأما إذا كانت مدة الإجازة 5 أيام أو أقل (التفريع الافتراضي)، فقم بالموافقة التلقائية وإرسال التأكيد للموظف وإشعار HR.";
+        });
+
+        compileWfBtn.addEventListener('click', async () => {
+            const promptText = wfPromptInput.value.trim();
+            if (!promptText) {
+                alert("يرجى كتابة البرومبت الخاص بالعملية.");
+                return;
+            }
+
+            compileWfBtn.disabled = true;
+            compileWfBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التجميع والتدقيق...`;
+
+            const payload = {
+                prompt: promptText
+            };
+
+            try {
+                const res = await fetch('/api/v1/ai/workflows/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    renderCompiledWorkflow(data);
+                } else {
+                    const errorDetail = data && data.detail ? data.detail : "فشل توليد الوورك فلو";
+                    throw new Error(typeof errorDetail === 'object' ? JSON.stringify(errorDetail) : errorDetail);
+                }
+            } catch (err) {
+                alert("خطأ: " + err.message);
+            } finally {
+                compileWfBtn.disabled = false;
+                compileWfBtn.innerHTML = `<i class="fa-solid fa-play"></i> ⚡ توليد وتدقيق الوورك فلو بالذكاء الاصطناعي`;
+            }
+        });
+
+        function renderCompiledWorkflow(response) {
+            wfEmptyState.style.display = 'none';
+            wfResultContainer.style.display = 'flex';
+
+            if (!response || !response.workflow) {
+                alert("لم يتم إرجاع وورك فلو صحيح من الخادم.");
+                return;
+            }
+
+            lastCompiledJson = response.workflow;
+
+            const isPub = response.validation && response.validation.is_publishable;
+            const isSuccess = response.success;
+            const attempts = response.ai ? response.ai.attempts : 1;
+            const provider = escapeHtml(response.ai ? response.ai.provider : 'groq');
+            const model = escapeHtml(response.ai ? response.ai.model : '');
+            const method = response.workflow.method || 'ai_confirmed';
+
+            let statusText = "جاهز للنشر (Ready to Publish)";
+            let statusColor = "var(--success)";
+            let statusIcon = "fa-circle-check";
+
+            if (method === 'fallback') {
+                statusText = "وورك فلو احتياطي (Fallback)";
+                statusColor = "var(--warning)";
+                statusIcon = "fa-triangle-exclamation";
+            } else if (!isPub || !isSuccess) {
+                statusText = "يتطلب إصلاح (Needs Repair)";
+                statusColor = "var(--danger)";
+                statusIcon = "fa-circle-xmark";
+            } else if (method === 'ai_repaired') {
+                statusText = "تم التعديل والإصلاح تلقائياً (Repaired & Publishable)";
+                statusColor = "var(--success)";
+                statusIcon = "fa-wrench";
+            }
+
+            // 1. Badges & Header Metadata
+            wfBadgesBar.innerHTML = `
+                <div style="width: 100%; margin-bottom: 0.5rem;">
+                    <h3 style="margin: 0; color: var(--text-primary); font-size: 1.1rem;">${escapeHtml(response.workflow.name)}</h3>
+                    <p style="margin: 0.25rem 0 0.5rem 0; color: var(--text-secondary); font-size: 0.9rem;">${escapeHtml(response.workflow.description)}</p>
+                </div>
+                <span class="file-chip selected" style="border-color: ${statusColor}; color: ${statusColor};">
+                    <i class="fa-solid ${statusIcon}"></i>
+                    ${statusText}
+                </span>
+                <span class="file-chip">
+                    <i class="fa-solid fa-microchip" style="color: var(--accent);"></i>
+                    المزود: ${provider} (${model})
+                </span>
+                <span class="file-chip">
+                    <i class="fa-solid fa-rotate" style="color: var(--primary);"></i>
+                    المحاولات: ${attempts}
+                </span>
+                <span class="file-chip">
+                    <i class="fa-solid fa-tag" style="color: var(--warning);"></i>
+                    الطريقة: ${escapeHtml(method)}
+                </span>
+            `;
+
+            // Render Validation Errors / Warnings alert if any
+            const existingAlert = document.getElementById('wf-validation-alert');
+            if (existingAlert) existingAlert.remove();
+
+            if (response.validation && (response.validation.errors.length > 0 || response.validation.warnings.length > 0)) {
+                const alertDiv = document.createElement('div');
+                alertDiv.id = 'wf-validation-alert';
+                alertDiv.style.cssText = "background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--danger); margin-top: 0.5rem; width: 100%;";
+                let alertHtml = '';
+                if (response.validation.errors.length > 0) {
+                    alertHtml += `<strong><i class="fa-solid fa-circle-exclamation"></i> أخطاء التدقيق (${response.validation.errors.length}):</strong><ul style="margin: 0.25rem 0 0 1.25rem; padding: 0;">`;
+                    response.validation.errors.forEach(err => {
+                        alertHtml += `<li>${escapeHtml(err)}</li>`;
+                    });
+                    alertHtml += `</ul>`;
+                }
+                if (response.validation.warnings.length > 0) {
+                    alertHtml += `<strong style="color: var(--warning); display: block; margin-top: 0.4rem;"><i class="fa-solid fa-triangle-exclamation"></i> تنبيهات (${response.validation.warnings.length}):</strong><ul style="margin: 0.25rem 0 0 1.25rem; padding: 0; color: var(--warning);">`;
+                    response.validation.warnings.forEach(warn => {
+                        alertHtml += `<li>${escapeHtml(warn)}</li>`;
+                    });
+                    alertHtml += `</ul>`;
+                }
+                alertDiv.innerHTML = alertHtml;
+                wfBadgesBar.appendChild(alertDiv);
+            }
+
+            // 2. Nodes
+            const def = response.workflow.definition;
+            wfNodesList.innerHTML = '';
+
+            // Render Trigger
+            if (def && def.trigger) {
+                const trgDiv = document.createElement('div');
+                trgDiv.className = 'node-card';
+                trgDiv.style.borderRightColor = 'var(--accent)';
+                trgDiv.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: 700; color: var(--text-primary);"><i class="fa-solid fa-bolt" style="color: var(--accent);"></i> Trigger Event</span>
+                        <span class="node-type-badge">${escapeHtml(def.trigger.type)}</span>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.3rem;">Config: <code>${escapeHtml(JSON.stringify(def.trigger.config))}</code></div>
+                `;
+                wfNodesList.appendChild(trgDiv);
+            }
+
+            // Render Nodes
+            if (def && def.nodes && def.nodes.length > 0) {
+                def.nodes.forEach(node => {
+                    const nDiv = document.createElement('div');
+                    nDiv.className = 'node-card';
+                    const nodeLabel = escapeHtml(node.label || node.id);
+                    const nodeId = escapeHtml(node.id);
+                    const nodeType = escapeHtml(node.type);
+                    const nodeConfig = escapeHtml(JSON.stringify(node.config));
+                    nDiv.innerHTML = `
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700; color: var(--text-primary);"><i class="fa-solid fa-cube" style="color: var(--primary);"></i> ${nodeLabel} (ID: <code>${nodeId}</code>)</span>
+                            <span class="node-type-badge">${nodeType}</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.3rem;">Config: <code>${nodeConfig}</code></div>
+                    `;
+                    wfNodesList.appendChild(nDiv);
+                });
+            }
+
+            // 3. Edges
+            wfEdgesList.innerHTML = '';
+            if (def && def.edges && def.edges.length > 0) {
+                def.edges.forEach(edge => {
+                    const eDiv = document.createElement('div');
+                    eDiv.className = 'edge-item';
+                    const src = escapeHtml(edge.source_node_key);
+                    const tgt = escapeHtml(edge.target_node_key);
+                    const condStr = edge.condition_expression ? `<span style="color:var(--warning); font-size:0.75rem;">[شرط: ${escapeHtml(edge.condition_expression)}]</span>` : '';
+                    const defStr = edge.is_default_branch ? `<span style="color:var(--success); font-size:0.75rem;">[افتراضي]</span>` : '';
+                    const sortOrder = escapeHtml(edge.sort_order);
+                    eDiv.innerHTML = `
+                        <i class="fa-solid fa-arrow-left" style="color: var(--primary);"></i>
+                        <span>من: <code>${src}</code></span>
+                        <span>إلى: <code>${tgt}</code></span>
+                        ${condStr} ${defStr}
+                        <span style="margin-right: auto; font-size:0.75rem; color: var(--text-secondary);">الترتيب: ${sortOrder}</span>
+                    `;
+                    wfEdgesList.appendChild(eDiv);
+                });
+            } else {
+                wfEdgesList.innerHTML = '<div style="font-size:0.85rem; color:var(--text-secondary);">لا توجد وصلات مسارية.</div>';
+            }
+
+            // 4. JSON
+            wfJsonPreview.textContent = JSON.stringify(response.workflow, null, 2);
+        }
+
+        function copyWfJson() {
+            if (!lastCompiledJson) return;
+            navigator.clipboard.writeText(JSON.stringify(lastCompiledJson, null, 2));
+            alert("تم نسخ حمولة الـ JSON بنجاح!");
+        }
+
+        // =========================================================================
+        // RAG SYSTEM JS
+        // =========================================================================
         const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('file-input');
         const fileDetails = document.getElementById('file-details');
@@ -599,7 +887,6 @@
         const docCategory = document.getElementById('doc-category');
         const docTenant = document.getElementById('doc-tenant');
         const docTags = document.getElementById('doc-tags');
-        const docId = document.getElementById('doc-id');
         const consoleLogs = document.getElementById('console-logs');
 
         const chatQuery = document.getElementById('chat-query');
@@ -613,7 +900,6 @@
         const fileSelectionCount = document.getElementById('file-selection-count');
         const selectAllFilesBtn = document.getElementById('select-all-files-btn');
         const deselectAllFilesBtn = document.getElementById('deselect-all-files-btn');
-
         const refreshDocsBtn = document.getElementById('refresh-docs-btn');
         const docsListBody = document.getElementById('docs-list-body');
 
@@ -627,25 +913,17 @@
             consoleLogs.scrollTop = consoleLogs.scrollHeight;
         }
 
-        ['dragenter', 'dragover'].forEach(name => {
-            dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
-        });
-        ['dragleave', 'drop'].forEach(name => {
-            dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
-        });
+        ['dragenter', 'dragover'].forEach(name => dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.style.background = 'rgba(59, 130, 246, 0.08)'; }));
+        ['dragleave', 'drop'].forEach(name => dropzone.addEventListener(name, (e) => { e.preventDefault(); dropzone.style.background = 'rgba(59, 130, 246, 0.03)'; }));
 
-        dropzone.addEventListener('drop', (e) => {
-            if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
-        });
+        dropzone.addEventListener('drop', (e) => { if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]); });
         dropzone.addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) handleFile(e.target.files[0]);
-        });
+        fileInput.addEventListener('change', (e) => { if (e.target.files.length > 0) handleFile(e.target.files[0]); });
 
         function handleFile(file) {
             const ext = file.name.split('.').pop().toLowerCase();
             if (!['pdf', 'docx', 'txt'].includes(ext)) {
-                addLog(`ملف غير مدعوم: .${ext}. يدعم PDF, DOCX, TXT فقط`, 'error');
+                addLog(`ملف غير مدعوم: .${ext}`, 'error');
                 return;
             }
             selectedFile = file;
@@ -660,25 +938,20 @@
         uploadBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
             uploadBtn.disabled = true;
-            uploadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري استخراج وتنظيف النصوص...`;
-            addLog(`جاري قراءة واستخراج البيانات وتنظيف الأرقام والأسماء...`, 'info');
-
+            uploadBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري استخراج النص...`;
             const fd = new FormData();
             fd.append('file', selectedFile);
             fd.append('title', docTitle.value);
             fd.append('category', docCategory.value || 'Policy');
             fd.append('tenant_id', docTenant.value || 'default');
             fd.append('tags', docTags.value);
-            if (docId.value) fd.append('document_id', docId.value);
 
             try {
                 const res = await fetch('/index-document', { method: 'POST', body: fd });
                 const data = await res.json();
                 if (res.ok) {
-                    addLog(`تم استخراج نصوص Markdown وفهرستها بنجاح!`, 'success');
-                    addLog(`تم حفظ الملف الأصلي ونصوص المحتوى دائمياً في storage/documents/${data.article_id}/`, 'success');
-                    addLog(`عدد أجزاء الـ Chunks الموزعة: ${data.chunks_count}`, 'info');
-                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة والتخزين الدائم`;
+                    addLog(`تم الاستخراج والفهرسة بنجاح!`, 'success');
+                    uploadBtn.innerHTML = `<i class="fa-solid fa-check"></i> تمت الفهرسة والتخزين`;
                     loadDocumentsList();
                 } else {
                     throw new Error(data.detail || 'فشلت الفهرسة');
@@ -698,7 +971,7 @@
                 fileCheckboxesContainer.innerHTML = '';
 
                 if (!docs || docs.length === 0) {
-                    docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--text-secondary);">لا توجد مستندات مخزنة حالياً. قم برفع مستند من الأعلى.</td></tr>`;
+                    docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--text-secondary);">لا توجد مستندات مخزنة حالياً.</td></tr>`;
                     fileCheckboxesContainer.innerHTML = `<span style="font-size:0.85rem; color: var(--text-secondary);">لا توجد مستندات متاحة.</span>`;
                     return;
                 }
@@ -721,11 +994,9 @@
                             <input type="checkbox" name="selected-files" value="${doc.article_id}" checked>
                             <i class="fa-regular fa-file-code" style="color: var(--primary);"></i>
                             <span>${doc.title}</span>
-                            <span style="font-size:0.75rem; color: var(--text-secondary);">(${doc.category})</span>
                         `;
-                        const cb = chip.querySelector('input');
-                        cb.addEventListener('change', () => {
-                            chip.classList.toggle('selected', cb.checked);
+                        chip.querySelector('input').addEventListener('change', (e) => {
+                            chip.classList.toggle('selected', e.target.checked);
                             updateSelectionCount();
                         });
                         fileCheckboxesContainer.appendChild(chip);
@@ -736,87 +1007,46 @@
                 docs.forEach(doc => {
                     const tr = document.createElement('tr');
                     const isAct = doc.status === 'active';
-                    const statusBadge = isAct 
-                        ? `<span class="badge-active">نشط (active)</span>` 
-                        : `<span class="badge-inactive">موقوف (inactive)</span>`;
-                    
                     tr.innerHTML = `
                         <td><code>${doc.article_id}</code></td>
                         <td style="font-weight:700;">${doc.title}</td>
                         <td><span style="color:var(--primary);">${doc.category}</span></td>
-                        <td>${statusBadge}</td>
+                        <td>${isAct ? '<span style="color:var(--success);">نشط</span>' : '<span style="color:var(--danger);">موقوف</span>'}</td>
                         <td>${doc.chunk_count}</td>
                         <td style="font-size:0.8rem; color:var(--text-secondary);">${new Date(doc.created_at).toLocaleString('ar')}</td>
                         <td style="display:flex; gap:0.4rem;">
-                            <button class="btn btn-sm" onclick="toggleDocStatus('${doc.article_id}', '${isAct ? 'inactive' : 'active'}')">
-                                ${isAct ? 'إيقاف' : 'تفعيل'}
-                            </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('${doc.article_id}')">
-                                <i class="fa-solid fa-trash"></i> حذف
-                            </button>
+                            <button class="btn btn-sm" onclick="toggleDocStatus('${doc.article_id}', '${isAct ? 'inactive' : 'active'}')">${isAct ? 'إيقاف' : 'تفعيل'}</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('${doc.article_id}')"><i class="fa-solid fa-trash"></i> حذف</button>
                         </td>
                     `;
                     docsListBody.appendChild(tr);
                 });
             } catch (err) {
                 docsListBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--danger);">خطأ في جلب المستندات: ${err.message}</td></tr>`;
-                fileCheckboxesContainer.innerHTML = `<span style="font-size:0.85rem; color: var(--danger);">خطأ في تحميل المستندات.</span>`;
             }
         }
 
         selectAllFilesBtn.addEventListener('click', () => {
-            const chips = fileCheckboxesContainer.querySelectorAll('.file-chip');
-            chips.forEach(chip => {
-                const cb = chip.querySelector('input');
-                if (cb) { cb.checked = true; chip.classList.add('selected'); }
-            });
+            fileCheckboxesContainer.querySelectorAll('.file-chip').forEach(c => { c.querySelector('input').checked = true; c.classList.add('selected'); });
             const all = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]');
             fileSelectionCount.textContent = `(محدد: ${all.length} من ${all.length})`;
         });
 
         deselectAllFilesBtn.addEventListener('click', () => {
-            const chips = fileCheckboxesContainer.querySelectorAll('.file-chip');
-            chips.forEach(chip => {
-                const cb = chip.querySelector('input');
-                if (cb) { cb.checked = false; chip.classList.remove('selected'); }
-            });
+            fileCheckboxesContainer.querySelectorAll('.file-chip').forEach(c => { c.querySelector('input').checked = false; c.classList.remove('selected'); });
             const all = fileCheckboxesContainer.querySelectorAll('input[name="selected-files"]');
             fileSelectionCount.textContent = `(محدد: 0 من ${all.length})`;
         });
 
         async function toggleDocStatus(artId, newStatus) {
-            try {
-                const res = await fetch('/toggle-status', {
-                    method: 'PATCH',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ article_id: artId, status: newStatus })
-                });
-                if (res.ok) {
-                    loadDocumentsList();
-                } else {
-                    alert("فشل تغيير الحالة");
-                }
-            } catch (e) {
-                alert("خطأ: " + e.message);
-            }
+            await fetch('/toggle-status', { method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ article_id: artId, status: newStatus }) });
+            loadDocumentsList();
         }
 
         async function deleteDoc(artId) {
-            if (!confirm(`هل أنت تأكد من رغبتك بحذف المستند ${artId} بالكامل مع كافة متجهاته وملفاته المحفوظة؟`)) return;
-            try {
-                const res = await fetch('/delete-document', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ document_id: artId })
-                });
-                if (res.ok) {
-                    loadDocumentsList();
-                } else {
-                    alert("فشل حذف المستند");
-                }
-            } catch (e) {
-                alert("خطأ: " + e.message);
-            }
+            if (!confirm(`حذف المستند ${artId}؟`)) return;
+            await fetch('/delete-document', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ document_id: artId }) });
+            loadDocumentsList();
         }
 
         refreshDocsBtn.addEventListener('click', loadDocumentsList);
@@ -825,54 +1055,31 @@
             const query = chatQuery.value.trim();
             if (!query) return;
 
-            const checkedBoxes = Array.from(document.querySelectorAll('input[name="selected-files"]:checked'));
-            const selectedArticleIds = checkedBoxes.map(cb => cb.value);
-
+            const selectedArticleIds = Array.from(document.querySelectorAll('input[name="selected-files"]:checked')).map(cb => cb.value);
             chatBtn.disabled = true;
             chatBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
             noChatYet.style.display = 'none';
             chatResultCard.style.display = 'flex';
-            aiAnswerText.innerHTML = "جاري استخراج وتنسيق الإجابة بواسطة Llama 3.3 70B...";
+            aiAnswerText.innerHTML = "جاري التفكير والتوليد...";
             sourcesContainer.innerHTML = "";
 
-            const reqBody = {
-                question: query,
-                tenant_id: docTenant.value || 'default'
-            };
-
-            if (selectedArticleIds.length > 0) {
-                reqBody.article_ids = selectedArticleIds;
-            }
+            const reqBody = { question: query, tenant_id: docTenant.value || 'default' };
+            if (selectedArticleIds.length > 0) reqBody.article_ids = selectedArticleIds;
 
             try {
-                const res = await fetch('/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(reqBody)
-                });
+                const res = await fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBody) });
                 const data = await res.json();
-
                 if (res.ok) {
                     aiAnswerText.innerHTML = marked.parse(data.answer);
-                    
                     if (data.sources && data.sources.length > 0) {
                         data.sources.forEach(src => {
                             const item = document.createElement('div');
-                            item.className = 'source-item';
-                            item.innerHTML = `
-                                <div class="source-meta">
-                                    <span style="color: var(--primary); font-weight:700;">${src.title} (${src.category || 'general'})</span>
-                                    <span>مطابقة دلالية: ${(src.score * 100).toFixed(1)}%</span>
-                                </div>
-                                <div style="font-size: 0.85rem; color: var(--text-primary); line-height:1.5;">${src.chunk_text}</div>
-                            `;
+                            item.innerHTML = `<div style="font-weight:700; color:var(--primary);">${src.title}</div><div style="font-size:0.85rem;">${src.chunk_text}</div>`;
                             sourcesContainer.appendChild(item);
                         });
-                    } else {
-                        sourcesContainer.innerHTML = '<div style="font-size:0.8rem; color: var(--text-secondary);">لا توجد مصادر مطابقة.</div>';
                     }
                 } else {
-                    throw new Error(data.detail || 'فشل جلب الإجابة');
+                    throw new Error(data.detail || 'فشل الجلب');
                 }
             } catch (err) {
                 aiAnswerText.innerHTML = `<span style="color: var(--danger);">خطأ: ${err.message}</span>`;
@@ -882,12 +1089,11 @@
             }
         });
 
-        chatQuery.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') chatBtn.click();
-        });
+        chatQuery.addEventListener('keypress', (e) => { if (e.key === 'Enter') chatBtn.click(); });
 
-        // Load document list on page load
-        window.addEventListener('DOMContentLoaded', loadDocumentsList);
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDocumentsList();
+        });
     </script>
 </body>
 </html>

@@ -1,0 +1,16 @@
+{
+  "article_id": "doc-java-202",
+  "document_id": "doc-java-202",
+  "filename": "java.txt",
+  "title": "Java Overview",
+  "category": "general",
+  "tenant_id": "tenant-filter",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-java-202\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-java-202\\content.md",
+  "created_at": "2026-08-14T08:05:59.815679+00:00",
+  "updated_at": "2026-08-14T08:05:59.815679+00:00"
+}

@@ -70,15 +70,16 @@ app.add_middleware(
 app.include_router(api_router)
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/workflow", response_class=HTMLResponse)
 async def serve_ui():
     """
-    Serves the interactive RAG simulator UI.
+    Serves the interactive AI Microservice Playground UI (AI Workflow Compiler & RAG System).
     """
     index_path = os.path.join(os.path.dirname(__file__), "index.html")
     if os.path.exists(index_path):
         with open(index_path, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
-    return HTMLResponse(content="<h1>RAG Microservice Playground UI file not found!</h1>", status_code=404)
+    return HTMLResponse(content="<h1>AI Microservice Playground UI file not found!</h1>", status_code=404)
 
 if __name__ == "__main__":
     import uvicorn

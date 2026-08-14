@@ -1,0 +1,16 @@
+{
+  "article_id": "doc-python-101",
+  "document_id": "doc-python-101",
+  "filename": "python.txt",
+  "title": "Python Overview",
+  "category": "general",
+  "tenant_id": "tenant-filter",
+  "tags": [],
+  "status": "active",
+  "document_type": "txt",
+  "chunks_count": 1,
+  "original_file_path": "./storage\\documents\\doc-python-101\\original.txt",
+  "content_file_path": "./storage\\documents\\doc-python-101\\content.md",
+  "created_at": "2026-08-14T08:05:59.805952+00:00",
+  "updated_at": "2026-08-14T08:05:59.805952+00:00"
+}

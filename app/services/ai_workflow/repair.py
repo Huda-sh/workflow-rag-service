@@ -1,0 +1,37 @@
+import json
+from typing import Dict, Any, List
+from app.services.ai_workflow.node_registry import WORKFLOW_NODES
+
+class RepairPromptBuilder:
+    """
+    Constructs Auto-Repair prompts sending previous workflow JSON and validation errors back to LLM for correction.
+    Instructs model to fix non-ASCII IDs, fake operational values, invalid expressions, and legacy fields.
+    """
+
+    REPAIR_SYSTEM_PROMPT = """You are an expert workflow compiler fixing validation errors in a Workflow Definition.
+
+REPAIR CONSTRAINTS & RULES:
+1. DO NOT redesign the workflow from scratch. Preserve the original business intent, valid nodes, valid edges, and semantic logic.
+2. ONLY FIX THE REPORTED VALIDATION ERRORS.
+3. ASCII NODE IDs ONLY: Ensure all node IDs contain ONLY ASCII letters, numbers, underscores (_), or hyphens (-). Rename any Arabic or non-ASCII node IDs to English ASCII identifiers (e.g. "send_confirmation_email").
+4. NO FAKE OPERATIONAL VALUES: Replace fake emails (such as "example@example.com", "test.com", "fake.com") with "{{system.sender_email}}" or "{{trigger.email}}".
+5. CANONICAL EXPRESSIONS ONLY: Ensure placeholders use supported syntaxes: {{trigger.field}}, {{nodes.node_id.output}}, {{variables.var_name}}, or {{system.sender_email}}.
+6. NO LEGACY FIELDS: NEVER generate "branch_type" in edges. Use "condition_expression" and "is_default_branch".
+7. DEFAULT BRANCHES: Ensure conditional nodes have a default branch with "is_default_branch": true.
+8. Return strictly valid JSON only. Do not include markdown code block backticks or conversational text outside the JSON object.
+"""
+
+    @classmethod
+    def build_repair_prompts(cls, previous_json: Dict[str, Any], errors: List[str]) -> tuple[str, str]:
+        user_prompt = f"""PREVIOUS WORKFLOW DEFINITION (FAILED VALIDATION):
+{json.dumps(previous_json, indent=2, ensure_ascii=False)}
+
+VALIDATION ERRORS TO FIX:
+{json.dumps(errors, indent=2, ensure_ascii=False)}
+
+AVAILABLE NODES & CONFIG SCHEMAS:
+{json.dumps(WORKFLOW_NODES, indent=2, ensure_ascii=False)}
+
+Correct the workflow JSON definition to resolve all errors while preserving valid nodes and edges."""
+
+        return cls.REPAIR_SYSTEM_PROMPT, user_prompt
