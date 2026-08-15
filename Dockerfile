@@ -6,11 +6,15 @@ FROM python:3.12-slim
 ARG EMBEDDING_MODEL=BAAI/bge-m3
 ARG RERANKER_MODEL=BAAI/bge-reranker-base
 
+# Optional: a free read-only token (huggingface.co/settings/tokens) lifts HF Hub's anonymous
+# rate limit, which is what actually throttles the model download below. Railway forwards a
+# service variable of the same name into the build automatically when declared as ARG here.
+ARG HF_TOKEN=""
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface \
-    HF_HUB_ENABLE_HF_TRANSFER=1 \
     EMBEDDING_MODEL=${EMBEDDING_MODEL} \
     RERANKER_MODEL=${RERANKER_MODEL} \
     STORAGE_DIR=/app/data/storage \
