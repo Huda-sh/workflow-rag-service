@@ -45,7 +45,8 @@ COPY app/ ./app/
 
 # Bake the embedding + reranker models into the image so the container never has to hit
 # HuggingFace on cold start (matches main.py's eager-loading lifespan warmup).
-RUN python -c "\
+# HF_TOKEN is passed inline (not via ENV) so it isn't persisted into the final image's runtime config.
+RUN HF_TOKEN=${HF_TOKEN} python -c "\
 from sentence_transformers import SentenceTransformer, CrossEncoder; \
 import os; \
 SentenceTransformer(os.environ['EMBEDDING_MODEL']); \
