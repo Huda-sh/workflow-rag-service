@@ -10,6 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface \
+    HF_HUB_ENABLE_HF_TRANSFER=1 \
     EMBEDDING_MODEL=${EMBEDDING_MODEL} \
     RERANKER_MODEL=${RERANKER_MODEL} \
     STORAGE_DIR=/app/data/storage \
@@ -54,10 +55,10 @@ RUN mkdir -p /app/data/storage /app/data/qdrant_storage \
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 
-# EXPOSE 8000
+EXPOSE 8000
 
-# HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
-#     CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+    CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
 
 # Stays root at container start on purpose: entrypoint.sh reclaims ownership of whatever gets
 # mounted at /app/data (a fresh volume is root-owned) before dropping to appuser to run uvicorn.
