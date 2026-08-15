@@ -487,7 +487,11 @@ async def chat_with_documents(request: ChatRequest):
             detail=f"Error processing chat request: {str(e)}"
         )
 
-ai_workflow_compiler_service = AIWorkflowCompilerService()
+ai_workflow_compiler_service = AIWorkflowCompilerService(
+    embedding_service=embedding_service,
+    vector_db_service=vector_db_service,
+    reranker_service=reranker_service,
+)
 
 @router.post(
     "/api/v1/ai/workflows/generate",

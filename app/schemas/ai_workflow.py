@@ -10,6 +10,12 @@ class AIWorkflowRequest(BaseModel):
     steps: List[str] = Field(default_factory=list, description="Sequence of steps to perform")
     conditions: List[str] = Field(default_factory=list, description="Conditional branching rules")
     additional_requirements: Optional[str] = Field(None, description="Any extra instructions")
+    article_ids: Optional[List[str]] = Field(
+        None,
+        description="Optional article_id/document_id list of previously-ingested documents (via /index-document) "
+                     "to ground the workflow generation in. Relevant chunks are retrieved via the same "
+                     "hybrid search + reranking pipeline used by /search and /chat."
+    )
 
     @model_validator(mode='after')
     def check_prompt_or_goal(self):
@@ -74,3 +80,8 @@ class AIWorkflowResponse(BaseModel):
     workflow: GeneratedWorkflow
     validation: ValidationResult
     ai: AIInfo
+    context_documents_used: List[str] = Field(
+        default_factory=list,
+        description="article_ids whose content was actually retrieved and used as grounding context. "
+                     "May be a subset of the requested article_ids (or empty) if some had no indexed/active content."
+    )

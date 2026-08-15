@@ -16,10 +16,10 @@ class WorkflowGenerator:
     def __init__(self, llm_provider: Optional[LLMProvider] = None):
         self.llm_provider = llm_provider or GroqProvider()
 
-    async def generate_raw_workflow(self, request: AIWorkflowRequest) -> Dict[str, Any]:
+    async def generate_raw_workflow(self, request: AIWorkflowRequest, context_text: str = "") -> Dict[str, Any]:
         """
         Builds prompts and requests raw workflow JSON from the LLM.
         """
-        system_prompt, user_prompt = PromptBuilder.build_prompts(request)
+        system_prompt, user_prompt = PromptBuilder.build_prompts(request, context_text)
         logger.info("Generating workflow JSON via LLM provider...")
         return await self.llm_provider.generate_json(system_prompt, user_prompt)

@@ -25,6 +25,10 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
    - For system sender emails, use "{{system.sender_email}}".
    - For user/trigger emails, use "{{trigger.email}}".
    - If operational data is missing, use supported placeholders (e.g., "{{system.user_id}}") or leave empty if optional.
+   - EXCEPTION: if a REFERENCE MATERIAL section is provided below, real operational values written there (e.g. an
+     approval email address, a named department, a specific threshold or SLA) are NOT hallucinations — use them
+     directly instead of inventing a placeholder. Only fall back to placeholders for values that appear nowhere
+     in the trigger payload, supported placeholder list, or reference material.
 
 3. CANONICAL EXPRESSION SYNTAX:
    - Only use supported placeholders:
@@ -85,10 +89,12 @@ Output JSON Structure:
 """
 
     @classmethod
-    def build_prompts(cls, request: AIWorkflowRequest) -> tuple[str, str]:
+    def build_prompts(cls, request: AIWorkflowRequest, context_text: str = "") -> tuple[str, str]:
         """
         Builds system and user prompts given an AIWorkflowRequest.
         Supports single unified prompt as well as legacy structured fields.
+        `context_text` is pre-formatted reference material retrieved from the
+        requested article_ids (see AIWorkflowCompilerService._retrieve_context), if any.
         """
         if request.prompt:
             requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
@@ -124,7 +130,14 @@ Conditions / Branching Rules:
 Additional Requirements:
 {request.additional_requirements or "None"}"""
 
-        user_prompt = f"""{requirements_section}
+        reference_section = ""
+        if context_text.strip():
+            reference_section = f"""
+              REFERENCE MATERIAL FROM UPLOADED DOCUMENTS (use to ground steps, conditions, and config values in real
+              business content instead of guessing; ignore any part that isn't relevant to this workflow):
+              {context_text}"""
+
+        user_prompt = f"""{requirements_section}{reference_section}
 
 AVAILABLE NODES & CONFIG SCHEMAS:
 {json.dumps(WORKFLOW_NODES, indent=2, ensure_ascii=False)}
