@@ -7,6 +7,7 @@ import logging
 
 from app.api.router import router as api_router
 from app.api.endpoints import embedding_service, reranker_service, vector_db_service
+from app.config.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("main")
@@ -20,7 +21,13 @@ async def lifespan(app: FastAPI):
     This guarantees 0-second response latency on the very first /search or /chat query!
     """
     logger.info("================ STARTUP WARMUP INITIATED ================")
-    
+
+    if not settings.RAG_SERVICE_API_KEY:
+        logger.warning(
+            "RAG_SERVICE_API_KEY is not set - all API endpoints (except /health) are UNAUTHENTICATED. "
+            "Set RAG_SERVICE_API_KEY in .env before deploying outside local development."
+        )
+
     # 1. Warmup Embedding Model
     logger.info("Pre-loading Embedding Model...")
     try:

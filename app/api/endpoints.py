@@ -1,7 +1,8 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, status as http_status
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status as http_status
 from typing import Optional, List
 import uuid
 
+from app.api.deps import verify_api_key
 from app.schemas.document import (
     IndexDocumentResponse,
     ReindexDocumentResponse,
@@ -61,7 +62,7 @@ async def health_check():
         llm_provider=llm_health
     )
 
-@router.get("/documents")
+@router.get("/documents", dependencies=[Depends(verify_api_key)])
 async def list_documents(
     tenant_id: Optional[str] = None,
     category: Optional[str] = None,
@@ -72,7 +73,7 @@ async def list_documents(
     """
     return metadata_db.list_documents(tenant_id=tenant_id, category=category, status=doc_status)
 
-@router.get("/documents/{article_id}")
+@router.get("/documents/{article_id}", dependencies=[Depends(verify_api_key)])
 async def get_document_details(article_id: str):
     """
     Retrieves document metadata record and extracted Markdown content for a given article_id.
@@ -85,7 +86,12 @@ async def get_document_details(article_id: str):
     doc["content_markdown"] = content or ""
     return doc
 
-@router.post("/index-document", response_model=IndexDocumentResponse, status_code=http_status.HTTP_201_CREATED)
+@router.post(
+    "/index-document",
+    response_model=IndexDocumentResponse,
+    status_code=http_status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_api_key)],
+)
 async def index_document(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
@@ -200,7 +206,11 @@ async def index_document(
             detail=f"Error indexing document: {str(e)}"
         )
 
-@router.post("/reindex-document", response_model=ReindexDocumentResponse)
+@router.post(
+    "/reindex-document",
+    response_model=ReindexDocumentResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def reindex_document(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
@@ -310,7 +320,11 @@ async def reindex_document(
             detail=f"Error re-indexing document: {str(e)}"
         )
 
-@router.patch("/toggle-status", response_model=ToggleStatusResponse)
+@router.patch(
+    "/toggle-status",
+    response_model=ToggleStatusResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def toggle_status(request: ToggleStatusRequest):
     """
     Updates status ('active' or 'inactive') across Qdrant vectors and SQLite metadata table.
@@ -334,7 +348,11 @@ async def toggle_status(request: ToggleStatusRequest):
             detail=f"Error updating article status: {str(e)}"
         )
 
-@router.post("/delete-document", response_model=DeleteDocumentResponse)
+@router.post(
+    "/delete-document",
+    response_model=DeleteDocumentResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def delete_document(request: DeleteDocumentRequest):
     """
     Cascade Delete:
@@ -358,7 +376,11 @@ async def delete_document(request: DeleteDocumentRequest):
             detail=f"Error performing cascade deletion: {str(e)}"
         )
 
-@router.post("/search", response_model=SearchResponse)
+@router.post(
+    "/search",
+    response_model=SearchResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def search_documents(request: SearchRequest):
     """
     Performs Hybrid search + Server-side status filter ('active') + Intent score boosting + Reranker scoring.
@@ -408,7 +430,11 @@ async def search_documents(request: SearchRequest):
             detail=f"Error performing similarity search: {str(e)}"
         )
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post(
+    "/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def chat_with_documents(request: ChatRequest):
     """
     Retrieves active context chunks via Hybrid search + Reranker pipeline and synthesizes answer using LLM.
@@ -463,8 +489,18 @@ async def chat_with_documents(request: ChatRequest):
 
 ai_workflow_compiler_service = AIWorkflowCompilerService()
 
-@router.post("/api/v1/ai/workflows/generate", response_model=AIWorkflowResponse, status_code=http_status.HTTP_200_OK)
-@router.post("/generate-workflow", response_model=AIWorkflowResponse, status_code=http_status.HTTP_200_OK)
+@router.post(
+    "/api/v1/ai/workflows/generate",
+    response_model=AIWorkflowResponse,
+    status_code=http_status.HTTP_200_OK,
+    dependencies=[Depends(verify_api_key)],
+)
+@router.post(
+    "/generate-workflow",
+    response_model=AIWorkflowResponse,
+    status_code=http_status.HTTP_200_OK,
+    dependencies=[Depends(verify_api_key)],
+)
 async def generate_ai_workflow(request: AIWorkflowRequest):
     """
     AI Workflow Compiler Endpoint:

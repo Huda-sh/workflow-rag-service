@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "llama-3.3-70b-versatile"
     LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
 
+    # Inbound Service Authentication (clients must send this as the X-API-Key header)
+    RAG_SERVICE_API_KEY: Optional[str] = None
+
     # Multi-Category & Chunking Thresholds
     PDF_MIN_TEXT_DENSITY_THRESHOLD: float = 0.05
     MAX_SECTION_TOKENS: int = 500
