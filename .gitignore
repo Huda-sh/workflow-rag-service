@@ -1,4 +1,9 @@
-# Python & Bytecode
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -22,34 +27,34 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-# Virtual Environments
+# Virtual environments
 .venv/
 venv/
-ENV/
 env/
+ENV/
 
-# Testing & Coverage
+# Testing, linting & coverage
 .pytest_cache/
-.coverage
-htmlcov/
+.mypy_cache/
+.ruff_cache/
 .nox/
 .hypothesis/
+.coverage
+htmlcov/
 
-# Secrets & Environment Configurations
-.env
-.env.local
-.env.*.local
-
-# Storage & Vector DB Data
+# Storage & Vector DB data
 qdrant_storage/
-storage/documents/
-storage/*.db
+storage/
 *.sqlite
 *.sqlite3
 *.db
 *.lock
 
-# IDEs & OS System Files
+# Downloaded ML models / HF cache
+models/
+.cache/
+
+# IDEs & OS
 .vscode/
 .idea/
 *.swp
@@ -60,3 +65,4 @@ Desktop.ini
 
 # Logs
 *.log
+logs/
