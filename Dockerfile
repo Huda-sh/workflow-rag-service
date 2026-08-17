@@ -70,4 +70,7 @@ EXPOSE 8000
 
 # Stays root at container start on purpose: entrypoint.sh reclaims ownership of whatever gets
 # mounted at /app/data (a fresh volume is root-owned) before dropping to appuser to run uvicorn.
-ENTRYPOINT ["/app/entrypoint.sh"]
+# ENTRYPOINT ["/app/entrypoint.sh"]
+RUN mkdir -p /app/data/storage /app/data/qdrant_storage
+RUN chown -R appuser:appuser /app/data
+RUN uvicorn app.main:app --host 0.0.0.0 --port 8000
