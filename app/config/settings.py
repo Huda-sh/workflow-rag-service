@@ -13,9 +13,10 @@ class Settings(BaseSettings):
     # Persistent Storage Configuration
     STORAGE_DIR: str = "./storage"
 
-    # Embedding & Reranker Model Configuration
-    EMBEDDING_MODEL: str = "BAAI/bge-m3"
-    RERANKER_MODEL: str = "BAAI/bge-reranker-base"
+    # Embedding & Reranker Configuration (Jina AI hosted API - see app/services/embedding_service.py)
+    EMBEDDING_MODEL: str = "jina-embeddings-v3"
+    RERANKER_MODEL: str = "jina-reranker-v2-base-multilingual"
+    JINA_API_KEY: Optional[str] = None
 
     # LLM Provider Configuration
     LLM_API_KEY: Optional[str] = None

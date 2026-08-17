@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="RAG Microservice",
-    description="A standalone Python RAG microservice using FastAPI, Qdrant HNSW Indexing, OpenDataLoader PDF, and SentenceTransformers.",
+    description="A standalone Python RAG microservice using FastAPI, Qdrant HNSW Indexing, OpenDataLoader PDF, and Jina AI embeddings/reranking.",
     version="2.0.0",
     lifespan=lifespan
 )
