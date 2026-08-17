@@ -54,6 +54,7 @@ CrossEncoder(os.environ['RERANKER_MODEL'])"
 
 COPY app/ ./app/
 
+
 # Local fallback data dirs (overridden by a mounted volume at /app/data in production)
 RUN mkdir -p /app/data/storage /app/data/qdrant_storage \
     && useradd --create-home --uid 1000 appuser \
