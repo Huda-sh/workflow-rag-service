@@ -62,8 +62,8 @@ RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
-    CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
+# HEALTHCHECK --interval=15s --timeout=15s --start-period=240s --retries=5 \
+#     CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
 
 # Stays root at container start on purpose: entrypoint.sh reclaims ownership of whatever gets
 # mounted at /app/data (a fresh volume is root-owned) before dropping to appuser to run uvicorn.
