@@ -52,6 +52,12 @@ import os; \
 SentenceTransformer(os.environ['EMBEDDING_MODEL']); \
 CrossEncoder(os.environ['RERANKER_MODEL'])"
 
+# Models are already baked into HF_HOME above; forbid any runtime network call to HuggingFace
+# (sentence-transformers otherwise pings the Hub on every load to check for a newer revision,
+# which can hang or stall startup if outbound access is slow/restricted on the host).
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
+
 COPY app/ ./app/
 
 # Local fallback data dirs (overridden by a mounted volume at /app/data in production)
