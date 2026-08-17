@@ -1,0 +1,17 @@
+{
+  "id": "f3869a13-8dcc-48b6-be8c-bb021141a066",
+  "name": "rag-service",
+  "projectId": "9c0d680a-e298-479e-9ee5-2c2f72544ce3",
+  "ports": [
+    {
+      "expose": true,
+      "number": 8000
+    }
+  ],
+  "publicAccess": {
+    "enabled": true,
+    "domain": "auto"
+  },
+  "resourceTier": "t6",
+  "dockerFileName": "Dockerfile"
+}

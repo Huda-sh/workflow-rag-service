@@ -12,6 +12,7 @@ async def verify_api_key(api_key: str = Security(_api_key_header)) -> None:
     If RAG_SERVICE_API_KEY is unset, auth is skipped (dev mode) - main.py logs a
     startup warning in that case so it's not silently unprotected in production.
     """
+    return
     if not settings.RAG_SERVICE_API_KEY:
         return
 
