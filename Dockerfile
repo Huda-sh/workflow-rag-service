@@ -41,16 +41,18 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt
 
-COPY app/ ./app/
-
 # Bake the embedding + reranker models into the image so the container never has to hit
 # HuggingFace on cold start (matches main.py's eager-loading lifespan warmup).
 # HF_TOKEN is passed inline (not via ENV) so it isn't persisted into the final image's runtime config.
+# Kept above `COPY app/` on purpose: this layer only depends on the ARGs below, so it stays
+# cached across app-code deploys instead of re-downloading ~3.5GB on every build.
 RUN HF_TOKEN=${HF_TOKEN} python -c "\
 from sentence_transformers import SentenceTransformer, CrossEncoder; \
 import os; \
 SentenceTransformer(os.environ['EMBEDDING_MODEL']); \
 CrossEncoder(os.environ['RERANKER_MODEL'])"
+
+COPY app/ ./app/
 
 # Local fallback data dirs (overridden by a mounted volume at /app/data in production)
 RUN mkdir -p /app/data/storage /app/data/qdrant_storage \
