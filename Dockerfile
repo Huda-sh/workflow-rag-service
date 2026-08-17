@@ -67,8 +67,8 @@ RUN mkdir -p /app/data/storage /app/data/qdrant_storage \
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
-    CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
+# HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+#     CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
 
 # Stays root at container start on purpose: Railway Volumes (and docker-compose bind mounts)
 # attach fresh at start time and are root-owned, which shadows the chown done above at build
