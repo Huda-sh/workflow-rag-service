@@ -108,24 +108,37 @@ class AIWorkflowCompilerService:
     def _build_fallback_workflow(self, request: AIWorkflowRequest) -> GeneratedWorkflow:
         """
         Creates a valid default fallback workflow structure when LLM is unavailable.
+        Strictly in English with trigger node in nodes array and terminate end node.
         """
-        name = request.workflow_name or "المعالجة الآلية للطلبات"
-        goal_text = request.goal or request.prompt or "معالجة الطلبات تلقائياً"
-        desc = f"وورك فلو تلقائي لتحقيق الهدف: {goal_text[:60]}"
+        name = request.workflow_name or "Automated Request Processing"
+        goal_text = request.goal or request.prompt or "Process requests automatically"
+        desc = f"Automated workflow to achieve: {goal_text[:60]}"
         
         trigger = WorkflowTrigger(type="form-trigger", config={"formName": name, "accessLevel": "public"})
         nodes = [
             WorkflowNode(
+                id="form-trigger",
+                type="form-trigger",
+                label="Form Trigger",
+                config={"formName": name, "accessLevel": "public"}
+            ),
+            WorkflowNode(
                 id="send_confirmation",
                 type="send-email",
-                label="إرسال تأكيد عبر البريد",
-                config={"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "تم استلام طلبك بنجاح"}
+                label="Send Email Confirmation",
+                config={"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Request Received Successfully"}
             ),
             WorkflowNode(
                 id="assign_human_task",
                 type="human-task",
-                label="مراجعة الطلب بواسطة الموظف",
-                config={"taskName": "معالجة طلب العميل", "taskType": "review", "outcomes": ["approved", "rejected"]}
+                label="Review Request",
+                config={"taskName": "Review Request", "taskType": "review", "outcomes": ["approved", "rejected"]}
+            ),
+            WorkflowNode(
+                id="end_workflow",
+                type="terminate",
+                label="End Workflow",
+                config={"status": "completed"}
             )
         ]
         edges = [
@@ -142,6 +155,13 @@ class AIWorkflowCompilerService:
                 target_node_key="assign_human_task",
                 is_default_branch=True,
                 sort_order=2
+            ),
+            WorkflowEdge(
+                id="edge_3",
+                source_node_key="assign_human_task",
+                target_node_key="end_workflow",
+                is_default_branch=True,
+                sort_order=3
             )
         ]
         

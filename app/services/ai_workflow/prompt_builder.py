@@ -15,12 +15,21 @@ Your task is to convert business requirements into a valid, executable Workflow 
 
 CRITICAL CONSTRAINTS & COMPILER RULES:
 
-1. ASCII-SAFE SEMANTIC NODE IDs:
+1. ASCII-SAFE SEMANTIC NODE IDs & STRICT ENGLISH ONLY:
    - Node IDs ("id") MUST contain ONLY ASCII letters (a-z, A-Z), numbers (0-9), underscores (_), or hyphens (-).
-   - NEVER generate Arabic letters or spaces in node IDs (e.g., use "send_confirmation_email", NOT "إرسال_بريد").
-   - Labels ("label") CAN be in Arabic or English to present a human-readable title.
+   - Workflow "name", "description", node "label"s, variable names/descriptions, and all textual config MUST BE GENERATED STRICTLY IN ENGLISH.
+   - NEVER generate Arabic characters anywhere in the JSON output (name, description, label, etc.). Translate all concepts to clear English.
 
-2. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
+2. MANDATORY TRIGGER NODE IN NODES ARRAY:
+   - Every workflow MUST start with a valid trigger node (e.g., "form-trigger", "manual-trigger", "webhook-trigger", "schedule-trigger", "app-event-trigger").
+   - The Trigger Node MUST be defined in "definition.trigger" AND ALSO included as the first entry in "definition.nodes" list with its "id" set to the trigger type (e.g. {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {...}}).
+   - The first edge in "definition.edges" MUST use the trigger node ID (e.g. "source_node_key": "form-trigger") as its source.
+
+3. MANDATORY TERMINATE NODE FOR ALL ENDING BRANCHES:
+   - Every workflow execution path MUST terminate with a "terminate" node (e.g. {"id": "end_workflow", "type": "terminate", "label": "End Workflow", "config": {"status": "completed"}}).
+   - Every leaf node (a node with no further action downstream) MUST connect to a "terminate" node.
+
+4. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
    - DO NOT fabricate fake emails (such as "example@example.com", "supervisor@example.com", "fake@test.com"), fake URLs, or fake credentials.
    - For system sender emails, use "{{system.sender_email}}".
    - For user/trigger emails, use "{{trigger.email}}".
@@ -30,7 +39,7 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
      directly instead of inventing a placeholder. Only fall back to placeholders for values that appear nowhere
      in the trigger payload, supported placeholder list, or reference material.
 
-3. CANONICAL EXPRESSION SYNTAX:
+5. CANONICAL EXPRESSION SYNTAX:
    - Only use supported placeholders:
      * {{trigger.field_name}} (e.g. {{trigger.email}})
      * {{nodes.node_id.output}} (e.g. {{nodes.parse_json_1.data}})
@@ -38,48 +47,73 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
      * {{system.sender_email}}, {{system.user_id}}, {{system.now}}
    - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in the trigger payload.
 
-4. BRANCHING & DEFAULT BRANCHES:
+6. BRANCHING & DEFAULT BRANCHES:
    - Use edges for conditional branching:
      * Set "condition_expression" on the conditional branch edge (e.g. "{{trigger.is_urgent}} == true").
      * Set "is_default_branch": true on the default/fallback edge.
    - Do NOT duplicate condition logic inside "if-else" node config if it is expressed on the edges.
    - NEVER generate "branch_type" (it is a legacy field).
 
-5. ONLY USE ALLOWED NODE TYPES & CONFIG FIELDS:
+7. ONLY USE ALLOWED NODE TYPES & CONFIG FIELDS:
    - Use ONLY node types and config fields explicitly defined in AVAILABLE_NODES.
 
 REQUIRED JSON OUTPUT FORMAT:
-Return strictly valid JSON only. Do not include markdown code block backticks or conversational text.
+Return strictly valid JSON only in English. Do not include markdown code block backticks or conversational text.
 
-Output JSON Structure:
+Output JSON Structure Example:
 {
-  "name": "Generated Workflow Name",
-  "description": "Short summary of what this workflow automates",
+  "name": "Employee Leave Approval Workflow",
+  "description": "Automates employee leave request notifications, manager review, and termination",
   "method": "ai_confirmed",
   "team_id": null,
   "template_id": null,
   "definition": {
     "trigger": {
       "type": "form-trigger",
-      "config": { ... }
+      "config": { "formName": "Leave Request Form" }
     },
     "nodes": [
       {
-        "id": "semantic_ascii_id",
+        "id": "form-trigger",
+        "type": "form-trigger",
+        "label": "Form Trigger",
+        "config": { "formName": "Leave Request Form" }
+      },
+      {
+        "id": "send_confirmation_email",
         "type": "send-email",
-        "label": "Human Readable Label",
-        "config": { ... }
+        "label": "Send Confirmation Email",
+        "config": {
+          "from": "{{system.sender_email}}",
+          "to": "{{trigger.email}}",
+          "subject": "Leave Request Received"
+        }
+      },
+      {
+        "id": "end_workflow",
+        "type": "terminate",
+        "label": "End Workflow",
+        "config": { "status": "completed" }
       }
     ],
     "edges": [
       {
         "id": "edge_1",
-        "source_node_key": "trigger_or_node_id",
-        "target_node_key": "target_node_id",
+        "source_node_key": "form-trigger",
+        "target_node_key": "send_confirmation_email",
         "condition_expression": null,
         "is_default_branch": true,
         "join_node_key": null,
         "sort_order": 1
+      },
+      {
+        "id": "edge_2",
+        "source_node_key": "send_confirmation_email",
+        "target_node_key": "end_workflow",
+        "condition_expression": null,
+        "is_default_branch": true,
+        "join_node_key": null,
+        "sort_order": 2
       }
     ],
     "variables": [],

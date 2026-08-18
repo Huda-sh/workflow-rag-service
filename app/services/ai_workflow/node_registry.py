@@ -151,6 +151,15 @@ WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
             "accumulator": {"type": "text", "required": False}
         }
     },
+    "terminate": {
+        "category": "control",
+        "description": "End workflow execution",
+        "supports_branching": False,
+        "config": {
+            "status": {"type": "select", "required": False, "options": ["completed", "failed", "cancelled"], "default": "completed"},
+            "reason": {"type": "text", "required": False, "description": "Termination message or reason"}
+        }
+    },
 
     # ── DATA ─────────────────────────────────────────────────────────────────
     "set-variables": {
