@@ -617,18 +617,17 @@ def test_validator_rejects_self_loops():
     assert res.is_publishable is False
     assert any("Self-loop" in err for err in res.errors)
 
-def test_validator_rejects_undefined_variables_and_nodes():
-    undef_def = {
+def test_validator_rejects_disallowed_prefixes():
+    disallowed_def = {
         "name": "Workflow Name",
         "description": "Description",
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
-        "variables": [{"name": "allowed_var", "type": "string"}],
         "nodes": [
-            {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger"},
+            {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
             {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {
                 "from": "{{context.sender_email}}",
-                "to": "{{variables.unknown_var}}",
-                "subject": "{{nodes.unknown_node.output}}"
+                "to": "{{trigger.email}}",
+                "subject": "{{variables.unknown_var}}"
             }},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
@@ -637,10 +636,9 @@ def test_validator_rejects_undefined_variables_and_nodes():
             {"id": "e2", "source_node_key": "node_1", "target_node_key": "end_1", "is_default_branch": True}
         ]
     }
-    res = WorkflowValidator.validate_local(undef_def)
+    res = WorkflowValidator.validate_local(disallowed_def)
     assert res.is_publishable is False
-    assert any("undefined variable 'unknown_var'" in err for err in res.errors)
-    assert any("unknown node 'unknown_node'" in err for err in res.errors)
+    assert any("must start with one of" in err for err in res.errors)
 
 def test_request_validation_empty_or_short_prompt():
     with pytest.raises(Exception):

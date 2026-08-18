@@ -33,6 +33,7 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
    - DO NOT fabricate fake emails (such as "example@example.com", "supervisor@example.com", "fake@test.com"), fake URLs, or fake credentials.
    - For system/sender emails, use "{{context.sender_email}}".
    - For user/trigger emails, use "{{context.email}}".
+   - For customer data, use "{{customer.name}}" or "{{customer.email}}".
    - If operational data is missing, use supported placeholders (e.g., "{{context.user_id}}") or leave empty if optional.
    - EXCEPTION: if a REFERENCE MATERIAL section is provided below, real operational values written there (e.g. an
      approval email address, a named department, a specific threshold or SLA) are NOT hallucinations — use them
@@ -40,12 +41,11 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
      in the trigger payload, supported placeholder list, or reference material.
 
 5. CANONICAL EXPRESSION SYNTAX:
-   - Only use supported placeholders with prefix "context.", "nodes.", or "variables.":
+   - Only use supported placeholders starting strictly with prefix "context." or "customer.":
      * {{context.field_name}} (e.g. {{context.email}}, {{context.sender_email}}, {{context.is_urgent}})
-     * {{nodes.node_id.output}} (e.g. {{nodes.parse_json_1.data}})
-     * {{variables.variable_name}} (e.g. {{variables.customer_id}})
-   - DO NOT use "trigger." or "system." prefixes. Use "context." for all trigger and system data fields.
-   - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in the context.
+     * {{customer.field_name}} (e.g. {{customer.id}}, {{customer.name}}, {{customer.email}})
+   - DO NOT use any other prefixes (such as trigger., system., nodes., variables., etc.). Use ONLY "context." or "customer." prefixes.
+   - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in context or customer.
 
 6. BRANCHING & DEFAULT BRANCHES:
    - Use edges for conditional branching:
