@@ -126,7 +126,7 @@ class AIWorkflowCompilerService:
                 id="send_confirmation",
                 type="send-email",
                 label="Send Email Confirmation",
-                config={"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Request Received Successfully"}
+                config={"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Request Received Successfully"}
             ),
             WorkflowNode(
                 id="assign_human_task",

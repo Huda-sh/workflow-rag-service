@@ -102,7 +102,7 @@ def test_validator_rejects_missing_trigger_in_nodes():
     invalid_def = {
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
-            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Hi"}},
+            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Hi"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow", "config": {}}
         ],
         "edges": [
@@ -119,7 +119,7 @@ def test_validator_rejects_missing_terminate_node():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {}},
-            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Hi"}}
+            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Hi"}}
         ],
         "edges": [
             {"id": "e1", "source_node_key": "form-trigger", "target_node_key": "send_email_1", "is_default_branch": True}
@@ -217,7 +217,7 @@ def test_generate_ai_workflow_endpoint_success():
                     "id": "send_confirmation_email",
                     "type": "send-email",
                     "label": "Send Email Confirmation",
-                    "config": {"from": "info@co.com", "to": "{{trigger.email}}", "subject": "Request Received"}
+                    "config": {"from": "info@co.com", "to": "{{context.email}}", "subject": "Request Received"}
                 },
                 {
                     "id": "create_customer_task",
@@ -308,7 +308,7 @@ def test_generate_ai_workflow_single_prompt_endpoint():
                     "id": "send_confirmation_email",
                     "type": "send-email",
                     "label": "Send Confirmation Email",
-                    "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Request Confirmed"}
+                    "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Request Confirmed"}
                 },
                 {
                     "id": "end_workflow",
@@ -446,7 +446,7 @@ def test_validator_rejects_non_ascii_node_id():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
-            {"id": "إرسال_بريد_تأكيدي", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Hi"}},
+            {"id": "إرسال_بريد_تأكيدي", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Hi"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
         "edges": [
@@ -484,7 +484,7 @@ def test_validator_rejects_unsupported_expressions():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
-            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{invalid_prefix.email}}", "subject": "Hi"}},
+            {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{invalid_prefix.email}}", "subject": "Hi"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
         "edges": [
@@ -521,7 +521,7 @@ def test_auto_repair_fixes_non_ascii_id_and_fake_emails():
             "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
             "nodes": [
                 {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
-                {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "Hi"}},
+                {"id": "send_email_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Hi"}},
                 {"id": "end_1", "type": "terminate", "label": "End Workflow"}
             ],
             "edges": [
@@ -563,7 +563,7 @@ def test_validator_rejects_orphan_nodes():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
-            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "hi"}},
+            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "hi"}},
             {"id": "orphan_node", "type": "human-task", "label": "Review", "config": {"taskName": "Review"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
@@ -583,7 +583,7 @@ def test_validator_rejects_cycles():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {"formName": "Contact Form"}},
-            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "hi"}},
+            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "hi"}},
             {"id": "node_2", "type": "human-task", "label": "Review", "config": {"taskName": "Review"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
@@ -604,7 +604,7 @@ def test_validator_rejects_self_loops():
         "trigger": {"type": "form-trigger", "config": {"formName": "Contact"}},
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger"},
-            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "hi"}},
+            {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "hi"}},
             {"id": "end_1", "type": "terminate", "label": "End Workflow"}
         ],
         "edges": [
@@ -626,7 +626,7 @@ def test_validator_rejects_undefined_variables_and_nodes():
         "nodes": [
             {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger"},
             {"id": "node_1", "type": "send-email", "label": "Send Email", "config": {
-                "from": "{{system.sender_email}}",
+                "from": "{{context.sender_email}}",
                 "to": "{{variables.unknown_var}}",
                 "subject": "{{nodes.unknown_node.output}}"
             }},

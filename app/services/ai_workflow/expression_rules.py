@@ -7,15 +7,16 @@ import re
 from typing import List, Tuple
 
 # Supported expression prefixes:
-# 1. trigger.field_name (e.g. {{trigger.email}}, {{trigger.formName}})
+# 1. context.field_name (e.g. {{context.email}}, {{context.sender_email}})
 # 2. nodes.node_id.field_name (e.g. {{nodes.parse_json_1.data}})
 # 3. variables.var_name (e.g. {{variables.customer_id}})
-# 4. system.property (e.g. {{system.sender_email}}, {{system.now}})
-# 5. unresolved.property (e.g. {{unresolved.assignee_id}})
+# 4. trigger.field_name (legacy alias)
+# 5. system.property (legacy alias)
+# 6. unresolved.property (e.g. {{unresolved.assignee_id}})
 
 EXPRESSION_PATTERN = re.compile(r'\{\{\s*([a-zA-Z0-9_\-\.]+)\s*\}\}')
 
-ALLOWED_PREFIXES = ("trigger.", "nodes.", "variables.", "system.", "unresolved.")
+ALLOWED_PREFIXES = ("context.", "trigger.", "nodes.", "variables.", "system.", "unresolved.")
 
 SYSTEM_PROPERTIES = {
     "system.sender_email",

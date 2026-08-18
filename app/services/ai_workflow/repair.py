@@ -16,8 +16,8 @@ REPAIR CONSTRAINTS & RULES:
 3. ASCII NODE IDs ONLY & STRICT ENGLISH ONLY: Ensure all node IDs contain ONLY ASCII letters, numbers, underscores (_), or hyphens (-). All workflow names, descriptions, labels, and text configs MUST be strictly in ENGLISH. Do not use Arabic characters anywhere.
 4. MANDATORY TRIGGER NODE IN NODES ARRAY: Ensure the trigger node (e.g. "form-trigger") is defined in "definition.trigger" AND ALSO included as a node inside "definition.nodes" list.
 5. MANDATORY TERMINATE NODE FOR ALL LEAF NODES: Ensure every ending execution path terminates with a "terminate" node.
-6. NO FAKE OPERATIONAL VALUES: Replace fake emails (such as "example@example.com", "test.com", "fake.com") with "{{system.sender_email}}" or "{{trigger.email}}".
-7. CANONICAL EXPRESSIONS ONLY: Ensure placeholders use supported syntaxes: {{trigger.field}}, {{nodes.node_id.output}}, {{variables.var_name}}, or {{system.sender_email}}.
+6. NO FAKE OPERATIONAL VALUES: Replace fake emails (such as "example@example.com", "test.com", "fake.com") with "{{context.sender_email}}" or "{{context.email}}".
+7. CANONICAL EXPRESSIONS ONLY: Ensure placeholders use supported syntaxes: {{context.field}}, {{nodes.node_id.output}}, or {{variables.var_name}}. Do not use "trigger." or "system." prefixes.
 8. NO LEGACY FIELDS: NEVER generate "branch_type" in edges. Use "condition_expression" and "is_default_branch".
 9. DEFAULT BRANCHES: Ensure conditional nodes have a default branch with "is_default_branch": true.
 10. Return strictly valid JSON only in English. Do not include markdown code block backticks or conversational text outside the JSON object.

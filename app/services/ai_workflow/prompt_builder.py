@@ -31,25 +31,25 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
 
 4. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
    - DO NOT fabricate fake emails (such as "example@example.com", "supervisor@example.com", "fake@test.com"), fake URLs, or fake credentials.
-   - For system sender emails, use "{{system.sender_email}}".
-   - For user/trigger emails, use "{{trigger.email}}".
-   - If operational data is missing, use supported placeholders (e.g., "{{system.user_id}}") or leave empty if optional.
+   - For system/sender emails, use "{{context.sender_email}}".
+   - For user/trigger emails, use "{{context.email}}".
+   - If operational data is missing, use supported placeholders (e.g., "{{context.user_id}}") or leave empty if optional.
    - EXCEPTION: if a REFERENCE MATERIAL section is provided below, real operational values written there (e.g. an
      approval email address, a named department, a specific threshold or SLA) are NOT hallucinations — use them
      directly instead of inventing a placeholder. Only fall back to placeholders for values that appear nowhere
      in the trigger payload, supported placeholder list, or reference material.
 
 5. CANONICAL EXPRESSION SYNTAX:
-   - Only use supported placeholders:
-     * {{trigger.field_name}} (e.g. {{trigger.email}})
+   - Only use supported placeholders with prefix "context.", "nodes.", or "variables.":
+     * {{context.field_name}} (e.g. {{context.email}}, {{context.sender_email}}, {{context.is_urgent}})
      * {{nodes.node_id.output}} (e.g. {{nodes.parse_json_1.data}})
      * {{variables.variable_name}} (e.g. {{variables.customer_id}})
-     * {{system.sender_email}}, {{system.user_id}}, {{system.now}}
-   - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in the trigger payload.
+   - DO NOT use "trigger." or "system." prefixes. Use "context." for all trigger and system data fields.
+   - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in the context.
 
 6. BRANCHING & DEFAULT BRANCHES:
    - Use edges for conditional branching:
-     * Set "condition_expression" on the conditional branch edge (e.g. "{{trigger.is_urgent}} == true").
+     * Set "condition_expression" on the conditional branch edge (e.g. "{{context.is_urgent}} == true").
      * Set "is_default_branch": true on the default/fallback edge.
    - Do NOT duplicate condition logic inside "if-else" node config if it is expressed on the edges.
    - NEVER generate "branch_type" (it is a legacy field).
@@ -84,8 +84,8 @@ Output JSON Structure Example:
         "type": "send-email",
         "label": "Send Confirmation Email",
         "config": {
-          "from": "{{system.sender_email}}",
-          "to": "{{trigger.email}}",
+          "from": "{{context.sender_email}}",
+          "to": "{{context.email}}",
           "subject": "Leave Request Received"
         }
       },

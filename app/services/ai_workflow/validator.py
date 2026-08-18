@@ -148,7 +148,7 @@ class WorkflowValidator:
                 # Check fake emails
                 for domain in PROHIBITED_EMAIL_DOMAINS:
                     if domain in val_str.lower():
-                        errors.append(f"Node '{node_id}' field '{f_name}' contains fake domain '{domain}'. Use {{system.sender_email}} or {{trigger.email}} instead.")
+                        errors.append(f"Node '{node_id}' field '{f_name}' contains fake domain '{domain}'. Use {{context.sender_email}} or {{context.email}} instead.")
 
                 # Check expression placeholders against node_ids and variable_names
                 expr_errs = validate_text_expressions(val_str, valid_node_ids=node_ids, valid_variable_names=variable_names)
