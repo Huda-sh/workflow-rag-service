@@ -2,27 +2,19 @@ from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Dict, Any, Literal
 
 class AIWorkflowRequest(BaseModel):
-    prompt: Optional[str] = Field(None, description="Single prompt text describing the complete workflow requirement")
+    prompt: str = Field(..., description="Single prompt text describing the complete workflow requirement")
     workflow_name: Optional[str] = Field(None, description="Suggested name for the workflow")
-    team_id: Optional[int] = Field(None, description="Optional team ID")
-    goal: Optional[str] = Field(None, description="Business goal / what to automate")
-    trigger_description: Optional[str] = Field(None, description="What starts the workflow")
-    steps: List[str] = Field(default_factory=list, description="Sequence of steps to perform")
-    conditions: List[str] = Field(default_factory=list, description="Conditional branching rules")
-    additional_requirements: Optional[str] = Field(None, description="Any extra instructions")
-    article_ids: Optional[List[str]] = Field(
+    tenant_id: Optional[str] = Field(
         None,
-        description="Optional article_id/document_id list of previously-ingested documents (via /index-document) "
-                     "to ground the workflow generation in. Relevant chunks are retrieved via the same "
-                     "hybrid search + reranking pipeline used by /search and /chat."
+        description="Tenant to scope document retrieval to. When set, only that tenant's indexed "
+                     "documents (via /index-document) are used as grounding context - retrieved via "
+                     "the same hybrid search + reranking pipeline used by /search and /chat."
     )
 
     @model_validator(mode='after')
-    def check_prompt_or_goal(self):
-        p_val = (self.prompt or "").strip()
-        g_val = (self.goal or "").strip()
-        if len(p_val) < 5 and len(g_val) < 5:
-            raise ValueError("Either 'prompt' or 'goal' must be provided with at least 5 characters.")
+    def check_prompt(self):
+        if len((self.prompt or "").strip()) < 5:
+            raise ValueError("'prompt' must be at least 5 characters.")
         return self
 
 class WorkflowTrigger(BaseModel):
@@ -61,7 +53,6 @@ class GeneratedWorkflow(BaseModel):
     name: str
     description: str
     method: Literal["ai_confirmed", "ai_repaired", "fallback"] = "ai_confirmed"
-    team_id: Optional[int] = None
     template_id: Optional[int] = None
     definition: WorkflowDefinition
 

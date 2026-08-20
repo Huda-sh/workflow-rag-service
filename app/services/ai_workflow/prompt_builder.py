@@ -56,7 +56,6 @@ Output JSON Structure:
   "name": "Generated Workflow Name",
   "description": "Short summary of what this workflow automates",
   "method": "ai_confirmed",
-  "team_id": null,
   "template_id": null,
   "definition": {
     "trigger": {
@@ -92,43 +91,13 @@ Output JSON Structure:
     def build_prompts(cls, request: AIWorkflowRequest, context_text: str = "") -> tuple[str, str]:
         """
         Builds system and user prompts given an AIWorkflowRequest.
-        Supports single unified prompt as well as legacy structured fields.
-        `context_text` is pre-formatted reference material retrieved from the
-        requested article_ids (see AIWorkflowCompilerService._retrieve_context), if any.
+        `context_text` is pre-formatted reference material retrieved for request.tenant_id
+        (see AIWorkflowCompilerService._retrieve_context), if any.
         """
-        if request.prompt:
-            requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
+        requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
 {request.prompt}"""
-            if request.workflow_name:
-                requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
-            if request.trigger_description:
-                requirements_section += f"\n\nTrigger Event:\n{request.trigger_description}"
-            if request.steps:
-                requirements_section += f"\n\nExecution Steps:\n{json.dumps(request.steps, ensure_ascii=False)}"
-            if request.conditions:
-                requirements_section += f"\n\nConditions / Branching:\n{json.dumps(request.conditions, ensure_ascii=False)}"
-            if request.additional_requirements:
-                requirements_section += f"\n\nAdditional Requirements:\n{request.additional_requirements}"
-        else:
-            requirements_section = f"""USER BUSINESS REQUIREMENTS:
-
-Workflow Name:
-{request.workflow_name or "Automated Workflow"}
-
-Goal / Purpose:
-{request.goal}
-
-Trigger Event (What starts it):
-{request.trigger_description or "Manual or form trigger"}
-
-Execution Steps:
-{json.dumps(request.steps, ensure_ascii=False) if request.steps else "Automatically execute steps needed to fulfill goal"}
-
-Conditions / Branching Rules:
-{json.dumps(request.conditions, ensure_ascii=False) if request.conditions else "Standard sequential flow"}
-
-Additional Requirements:
-{request.additional_requirements or "None"}"""
+        if request.workflow_name:
+            requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
 
         reference_section = ""
         if context_text.strip():
