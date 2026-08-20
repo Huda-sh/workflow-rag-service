@@ -286,7 +286,7 @@ class WorkflowValidator:
                 continue
             n_id = node.get("id")
             n_type = node.get("type")
-            if n_id and is_branching_node(n_type):
+            if n_id and is_branching_node(n_type) and n_type not in ["parallel-split"]:
                 out_edges = outgoing_edges_by_src.get(str(n_id), [])
                 if len(out_edges) > 1:
                     has_default = any(e.get("is_default_branch") is True for e in out_edges)

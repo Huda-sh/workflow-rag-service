@@ -1,4 +1,6 @@
 import logging
+import json
+import re
 from typing import Optional, Dict, Any, List, Tuple
 
 from app.schemas.ai_workflow import (
@@ -175,6 +177,45 @@ class AIWorkflowCompilerService:
             definition=definition
         )
 
+    def _heal_config_obj(self, obj: Any) -> Any:
+        if isinstance(obj, str):
+            # 1. Replace fake domains (e.g. assignee: vp_hr@example.com -> vp_hr)
+            obj = re.sub(r'[\w\.-]+@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', r'{{context.email}}', obj)
+            obj = re.sub(r'@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', '', obj)
+            # 2. Auto-prefix non-canonical placeholders e.g. {{formattedStartDate}} -> {{context.formattedStartDate}}
+            def fix_placeholder(match):
+                inner = match.group(1).strip()
+                if not inner.startswith(("context.", "customer.")):
+                    return f"{{{{context.{inner}}}}}"
+                return match.group(0)
+            obj = re.sub(r'\{\{\s*([a-zA-Z0-9_\-]+)\s*\}\}', fix_placeholder, obj)
+            return obj
+        elif isinstance(obj, dict):
+            return {k: self._heal_config_obj(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [self._heal_config_obj(v) for v in obj]
+        return obj
+
+    def _normalize_definition_dict(self, raw_dict: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(raw_dict, dict):
+            return {}
+        def_dict = raw_dict.get("definition", raw_dict) if isinstance(raw_dict.get("definition"), dict) else raw_dict
+
+        # Normalize string trigger e.g. "trigger": "form-trigger"
+        trig = def_dict.get("trigger")
+        if isinstance(trig, str):
+            def_dict["trigger"] = {"type": trig, "config": {}}
+
+        if "edges" not in def_dict or not isinstance(def_dict.get("edges"), list):
+            def_dict["edges"] = []
+
+        if "nodes" not in def_dict or not isinstance(def_dict.get("nodes"), list):
+            def_dict["nodes"] = []
+
+        # Auto-heal config values for fake domains and missing canonical prefixes
+        return self._heal_config_obj(def_dict)
+
+
     async def compile_workflow(self, request: AIWorkflowRequest) -> AIWorkflowResponse:
         attempts = 0
         current_raw: Optional[Dict[str, Any]] = None
@@ -202,7 +243,7 @@ class AIWorkflowCompilerService:
 
         # Loop: Validate & Repair (Max 3 attempts)
         while attempts <= MAX_REPAIR_ATTEMPTS:
-            definition_dict = current_raw.get("definition", current_raw) if isinstance(current_raw, dict) else {}
+            definition_dict = self._normalize_definition_dict(current_raw)
             validation_res = await WorkflowValidator.validate(definition_dict)
 
             if validation_res.is_publishable:
@@ -224,7 +265,7 @@ class AIWorkflowCompilerService:
 
         # Construct final Pydantic model
         try:
-            def_dict = current_raw.get("definition", current_raw) if isinstance(current_raw, dict) else {}
+            def_dict = self._normalize_definition_dict(current_raw)
             wf_def = WorkflowDefinition.model_validate(def_dict)
             wf_method = "ai_repaired" if attempts > 1 else "ai_confirmed"
             generated_wf = GeneratedWorkflow(

@@ -1,6 +1,6 @@
 import json
 from typing import Dict, Any, List
-from app.services.ai_workflow.node_registry import WORKFLOW_NODES
+from app.services.ai_workflow.node_registry import WORKFLOW_NODES, get_compact_node_registry_json
 
 class RepairPromptBuilder:
     """
@@ -32,8 +32,9 @@ VALIDATION ERRORS TO FIX:
 {json.dumps(errors, indent=2, ensure_ascii=False)}
 
 AVAILABLE NODES & CONFIG SCHEMAS:
-{json.dumps(WORKFLOW_NODES, indent=2, ensure_ascii=False)}
+{get_compact_node_registry_json()}
 
 Correct the workflow JSON definition to resolve all errors while preserving valid nodes and edges."""
 
         return cls.REPAIR_SYSTEM_PROMPT, user_prompt
+

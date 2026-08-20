@@ -35,7 +35,9 @@ class GroqProvider(LLMProvider):
                 {"role": "user", "content": user_prompt}
             ],
             "temperature": 0.1,
-            "top_p": 0.2
+            "top_p": 0.2,
+            "max_tokens": 4096,
+            "response_format": {"type": "json_object"}
         }
 
         async with httpx.AsyncClient(timeout=60.0) as client:
@@ -54,5 +56,12 @@ class GroqProvider(LLMProvider):
         try:
             return json.loads(clean_json_str)
         except json.JSONDecodeError as e:
-            logger.error("Failed to parse JSON from LLM response: %s", raw_text)
-            raise ValueError(f"Invalid JSON returned by LLM: {str(e)}") from e
+            # Attempt string sanitization: remove trailing commas, escape unescaped control chars
+            sanitized = re.sub(r'[\x00-\x1F\x7F]', lambda m: r'\n' if m.group(0) == '\n' else r'\t' if m.group(0) == '\t' else '', clean_json_str)
+            sanitized = re.sub(r',\s*([}\]])', r'\1', sanitized)
+            try:
+                return json.loads(sanitized)
+            except json.JSONDecodeError:
+                logger.error("Failed to parse JSON from LLM response: %s", raw_text)
+                raise ValueError(f"Invalid JSON returned by LLM: {str(e)}") from e
+
