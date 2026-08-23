@@ -1,77 +1,44 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import List, Optional, Dict, Any, Literal
+from typing import List, Optional
 
-class AuditRecord(BaseModel):
-    """
-    Standardized audit record required for all AI Agent Nodes.
-    Logs knowledge base documents used, total LLM tokens consumed, and confidence scores.
-    """
-    kb_docs_used: List[str] = Field(default_factory=list, description="List of knowledge base document IDs used")
-    tokens_consumed: int = Field(0, description="Total tokens consumed during processing")
-    confidence_scores: Dict[str, float] = Field(default_factory=dict, description="Confidence scores per classification dimension or generation task")
+# ── RAG SERVICE API — AI GENERATOR & AI CLASSIFICATION NODE SCHEMAS ──────────
 
-# ── CLASSIFIER SCHEMAS ───────────────────────────────────────────────────────
-
-class ClassifierDimension(BaseModel):
-    name: str = Field(..., description="Name of classification dimension e.g. 'priority' or 'department'")
-    options: List[str] = Field(..., description="Allowed classification values e.g. ['high', 'medium', 'low']")
+class AIGenerateRequest(BaseModel):
+    prompt: str = Field(..., description="Prompt text to generate content from")
+    tenant_id: str = Field(..., description="Tenant ID (server-set by Laravel)")
+    tone: Optional[str] = Field(None, description="Free-text communication tone e.g. 'friendly'")
+    article_ids: Optional[List[str]] = Field(default_factory=list, description="Optional document IDs for grounding")
 
     @model_validator(mode='after')
-    def validate_options(self):
-        if not self.options:
-            raise ValueError("Each dimension must have at least one valid option.")
+    def validate_fields(self):
+        if not self.prompt or not str(self.prompt).strip():
+            raise ValueError("prompt is required")
+        if not self.tenant_id or not str(self.tenant_id).strip():
+            raise ValueError("tenant_id is required")
         return self
 
-class ClassifierConfig(BaseModel):
-    dimensions: List[ClassifierDimension] = Field(..., description="One or more classification dimensions")
-    kbDocs: Optional[List[str]] = Field(default_factory=list, description="Knowledge base document IDs")
-    contextVars: Optional[List[str]] = Field(default_factory=list, description="Context variable mappings")
+class AIGenerateResponse(BaseModel):
+    success: bool
+    content: str = Field("", description="The generated text")
+    provider: str = Field("groq", description="Which LLM provider produced content, or 'fallback'")
+    documents_used: List[str] = Field(default_factory=list, description="IDs of documents used for grounding")
+    error: Optional[str] = Field(None, description="Error message if soft failure")
 
-class ClassifierConfigureRequest(BaseModel):
-    config: ClassifierConfig
+class AIClassifyRequest(BaseModel):
+    text: str = Field(..., description="Text to classify")
+    categories: List[str] = Field(..., description="List of allowed categories (at least 2 required)")
+    tenant_id: Optional[str] = Field(None, description="Tenant ID")
 
-class ClassifierConfigureResponse(BaseModel):
-    valid: bool
-    errors: List[str] = Field(default_factory=list)
-    config: ClassifierConfig
+    @model_validator(mode='after')
+    def validate_categories(self):
+        if not self.text or not str(self.text).strip():
+            raise ValueError("text is required")
+        if not self.categories or len(self.categories) < 2:
+            raise ValueError("categories must contain at least 2 values")
+        return self
 
-class ClassifierExecuteRequest(BaseModel):
-    input_text: str = Field(..., description="Input text data to classify")
-    config: ClassifierConfig
-    context_data: Optional[Dict[str, Any]] = Field(default_factory=dict)
-
-class ClassifierExecuteResponse(BaseModel):
-    status: str = "success"
-    classification_results: Dict[str, Dict[str, Any]] = Field(
-        ...,
-        description="Results mapping dimension name to selected option and confidence score"
-    )
-    audit_record: AuditRecord
-
-# ── GENERATOR SCHEMAS ────────────────────────────────────────────────────────
-
-class GeneratorConfig(BaseModel):
-    contentType: Literal["email", "proposal", "report", "social"] = Field(..., description="Output content type")
-    tone: Literal["professional", "friendly", "urgent"] = Field(..., description="Communication tone")
-    template: str = Field(..., description="Rich text template with placeholder variables e.g. {{context.customer_name}}")
-    output_variable_name: str = Field("generated_content", description="Variable name to store generated output")
-    kbDocs: Optional[List[str]] = Field(default_factory=list, description="Knowledge base document IDs")
-    contextVars: Optional[List[str]] = Field(default_factory=list, description="Context variable mappings")
-
-class GeneratorConfigureRequest(BaseModel):
-    config: GeneratorConfig
-
-class GeneratorConfigureResponse(BaseModel):
-    valid: bool
-    errors: List[str] = Field(default_factory=list)
-    config: GeneratorConfig
-
-class GeneratorExecuteRequest(BaseModel):
-    context_data: Dict[str, Any] = Field(default_factory=dict, description="Workflow context variables for template substitution")
-    config: GeneratorConfig
-
-class GeneratorExecuteResponse(BaseModel):
-    status: str = "success"
-    output_variable_name: str
-    output_content: str
-    audit_record: AuditRecord
+class AIClassifyResponse(BaseModel):
+    success: bool
+    classification: Optional[str] = Field(None, description="Selected category from request")
+    confidence: float = Field(0.0, description="Confidence score between 0 and 1")
+    error: Optional[str] = Field(None, description="Error message if soft failure")

@@ -520,92 +520,64 @@ async def generate_ai_workflow(request: AIWorkflowRequest):
             detail=f"Error compiling AI workflow definition: {str(e)}"
         )
 
-# ── AI AGENT NODE ENDPOINTS (Classifier & Generator) ─────────────────────────
+# ── LARAVEL CONTRACT SPEC ENDPOINTS ──────────────────────────────────────────
 
 from app.schemas.ai_agent_nodes import (
-    ClassifierConfigureRequest,
-    ClassifierConfigureResponse,
-    ClassifierExecuteRequest,
-    ClassifierExecuteResponse,
-    GeneratorConfigureRequest,
-    GeneratorConfigureResponse,
-    GeneratorExecuteRequest,
-    GeneratorExecuteResponse,
+    AIGenerateRequest,
+    AIGenerateResponse,
+    AIClassifyRequest,
+    AIClassifyResponse,
 )
 from app.services.ai_agent_nodes_service import AIAgentNodesService
 
 ai_agent_nodes_service = AIAgentNodesService()
 
 @router.post(
-    "/api/v1/nodes/ai-classifier/configure",
-    response_model=ClassifierConfigureResponse,
+    "/api/v1/ai/generate",
+    response_model=AIGenerateResponse,
     status_code=http_status.HTTP_200_OK,
     dependencies=[Depends(verify_api_key)],
 )
-async def configure_ai_classifier(request: ClassifierConfigureRequest):
+async def ai_generate(request: AIGenerateRequest):
     """
-    Validates and configures an ai-classifier node dimension rules and settings.
+    AI Generator Endpoint (Laravel Contract Spec):
+    Generates text content using LLM based on prompt, tenant_id, and optional tone.
     """
     try:
-        return ai_agent_nodes_service.configure_classifier(request.config)
-    except Exception as e:
+        return await ai_agent_nodes_service.generate_text(request)
+    except ValueError as ve:
         raise HTTPException(
             status_code=http_status.HTTP_400_BAD_REQUEST,
-            detail=f"Error configuring ai-classifier node: {str(e)}"
+            detail=str(ve)
         )
-
-@router.post(
-    "/api/v1/nodes/ai-classifier/execute",
-    response_model=ClassifierExecuteResponse,
-    status_code=http_status.HTTP_200_OK,
-    dependencies=[Depends(verify_api_key)],
-)
-async def execute_ai_classifier(request: ClassifierExecuteRequest):
-    """
-    Executes an ai-classifier node on input data and returns classification results with standardized audit record.
-    """
-    try:
-        return await ai_agent_nodes_service.execute_classifier(request)
     except Exception as e:
         raise HTTPException(
             status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error executing ai-classifier node: {str(e)}"
+            detail=f"Error during AI text generation: {str(e)}"
         )
 
 @router.post(
-    "/api/v1/nodes/ai-generator/configure",
-    response_model=GeneratorConfigureResponse,
+    "/api/v1/ai/classify",
+    response_model=AIClassifyResponse,
     status_code=http_status.HTTP_200_OK,
     dependencies=[Depends(verify_api_key)],
 )
-async def configure_ai_generator(request: GeneratorConfigureRequest):
+async def ai_classify(request: AIClassifyRequest):
     """
-    Validates and configures an ai-generator node content type, tone, and template settings.
+    AI Classification Endpoint (Laravel Contract Spec):
+    Classifies text into exactly one of the provided categories.
     """
     try:
-        return ai_agent_nodes_service.configure_generator(request.config)
-    except Exception as e:
+        return await ai_agent_nodes_service.classify_text(request)
+    except ValueError as ve:
         raise HTTPException(
             status_code=http_status.HTTP_400_BAD_REQUEST,
-            detail=f"Error configuring ai-generator node: {str(e)}"
+            detail=str(ve)
         )
-
-@router.post(
-    "/api/v1/nodes/ai-generator/execute",
-    response_model=GeneratorExecuteResponse,
-    status_code=http_status.HTTP_200_OK,
-    dependencies=[Depends(verify_api_key)],
-)
-async def execute_ai_generator(request: GeneratorExecuteRequest):
-    """
-    Executes an ai-generator node using template and context data, returning generated text with standardized audit record.
-    """
-    try:
-        return await ai_agent_nodes_service.execute_generator(request)
     except Exception as e:
         raise HTTPException(
             status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error executing ai-generator node: {str(e)}"
+            detail=f"Error during AI classification: {str(e)}"
         )
 
 
