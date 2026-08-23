@@ -19,8 +19,8 @@ class AIWorkflowRequest(BaseModel):
 
     @model_validator(mode='after')
     def check_prompt_or_goal(self):
-        p_val = (self.prompt or "").strip()
-        g_val = (self.goal or "").strip()
+        p_val = (getattr(self, "prompt", None) or "").strip()
+        g_val = (getattr(self, "goal", None) or "").strip()
         if len(p_val) < 5 and len(g_val) < 5:
             raise ValueError("Either 'prompt' or 'goal' must be provided with at least 5 characters.")
         return self

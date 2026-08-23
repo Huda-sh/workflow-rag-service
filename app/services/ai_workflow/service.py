@@ -64,7 +64,7 @@ class AIWorkflowCompilerService:
         if not request.article_ids:
             return "", []
 
-        query_text = (request.prompt or request.goal or "").strip()
+        query_text = (request.prompt or getattr(request, "goal", None) or "").strip()
         if not query_text:
             return "", []
 
@@ -113,7 +113,7 @@ class AIWorkflowCompilerService:
         Strictly in English with trigger node in nodes array and terminate end node.
         """
         name = request.workflow_name or "Automated Request Processing"
-        goal_text = request.goal or request.prompt or "Process requests automatically"
+        goal_text = getattr(request, "goal", None) or request.prompt or "Process requests automatically"
         desc = f"Automated workflow to achieve: {goal_text[:60]}"
         
         trigger = WorkflowTrigger(type="form-trigger", config={"formName": name, "accessLevel": "public"})
@@ -272,7 +272,7 @@ class AIWorkflowCompilerService:
             wf_method = "ai_repaired" if attempts > 1 else "ai_confirmed"
             generated_wf = GeneratedWorkflow(
                 name=current_raw.get("name") or request.workflow_name or "Workflow",
-                description=current_raw.get("description") or request.goal or request.prompt or "Workflow",
+                description=current_raw.get("description") or getattr(request, "goal", None) or request.prompt or "Workflow",
                 method=wf_method,
                 team_id=request.team_id or current_raw.get("team_id"),
                 template_id=current_raw.get("template_id"),

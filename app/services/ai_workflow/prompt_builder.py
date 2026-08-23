@@ -114,7 +114,7 @@ Workflow Name:
 {request.workflow_name or "Automated Workflow"}
 
 Goal / Purpose:
-{request.goal}
+{getattr(request, "goal", None) or request.prompt or "Automated Workflow"}
 
 Trigger Event (What starts it):
 {request.trigger_description or "Manual or form trigger"}
