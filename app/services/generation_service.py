@@ -11,10 +11,19 @@ class GenerationService:
     """
 
     def __init__(self):
-        self.api_key = settings.LLM_API_KEY
-        self.model = settings.LLM_MODEL
-        self.base_url = settings.LLM_BASE_URL.rstrip("/")
         self.confidence_threshold = settings.RERANKER_CONFIDENCE_THRESHOLD
+
+    @property
+    def api_key(self):
+        return settings.LLM_API_KEY
+
+    @property
+    def model(self):
+        return settings.LLM_MODEL
+
+    @property
+    def base_url(self):
+        return settings.LLM_BASE_URL.rstrip("/")
 
     def check_health(self) -> dict:
         is_configured = bool(self.api_key)

@@ -182,13 +182,15 @@ class AIWorkflowCompilerService:
             # 1. Replace fake domains (e.g. assignee: vp_hr@example.com -> vp_hr)
             obj = re.sub(r'[\w\.-]+@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', r'{{context.email}}', obj)
             obj = re.sub(r'@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', '', obj)
-            # 2. Auto-prefix non-canonical placeholders e.g. {{formattedStartDate}} -> {{context.formattedStartDate}}
+            # 2. Auto-prefix non-canonical placeholders e.g. {{trigger.duration}} -> {{context.duration}}, {{formattedStartDate}} -> {{context.formattedStartDate}}
             def fix_placeholder(match):
                 inner = match.group(1).strip()
-                if not inner.startswith(("context.", "customer.")):
-                    return f"{{{{context.{inner}}}}}"
-                return match.group(0)
-            obj = re.sub(r'\{\{\s*([a-zA-Z0-9_\-]+)\s*\}\}', fix_placeholder, obj)
+                if inner.startswith(("context.", "customer.")):
+                    return match.group(0)
+                cleaned_inner = re.sub(r'^(?:trigger|input|data|payload|node|event|system|variables|vars|request)\.', '', inner)
+                return f"{{{{context.{cleaned_inner}}}}}"
+
+            obj = re.sub(r'\{\{\s*([a-zA-Z0-9_\-\.]+)\s*\}\}', fix_placeholder, obj)
             return obj
         elif isinstance(obj, dict):
             return {k: self._heal_config_obj(v) for k, v in obj.items()}
