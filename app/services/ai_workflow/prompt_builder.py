@@ -48,7 +48,6 @@ Output JSON Structure Example:
   "name": "Employee Onboarding Workflow",
   "description": "Automates employee onboarding and access provisioning",
   "method": "ai_confirmed",
-  "team_id": null,
   "template_id": null,
   "definition": {
     "trigger": {
@@ -90,13 +89,12 @@ Output JSON Structure Example:
     def build_prompts(cls, request: AIWorkflowRequest, context_text: str = "") -> tuple[str, str]:
         """
         Builds system and user prompts given an AIWorkflowRequest.
-        Supports single unified prompt as well as legacy structured fields.
-        `context_text` is pre-formatted reference material retrieved from the
-        requested article_ids (see AIWorkflowCompilerService._retrieve_context), if any.
+        `context_text` is pre-formatted reference material retrieved for request.tenant_id
+        (see AIWorkflowCompilerService._retrieve_context), if any.
         """
-        if request.prompt:
-            requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
+        requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
 {request.prompt}"""
+<<<<<<< HEAD
             if request.workflow_name:
                 requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
             if request.trigger_description:
@@ -127,6 +125,10 @@ Conditions / Branching Rules:
 
 Additional Requirements:
 {request.additional_requirements or "None"}"""
+=======
+        if request.workflow_name:
+            requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
+>>>>>>> 1968af1c7da655c140984a4493392bfbb3a34aa4
 
         reference_section = ""
         if context_text.strip():

@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.config.settings import settings
 from app.schemas.ai_workflow import AIWorkflowRequest, AIWorkflowResponse
 from app.services.ai_workflow.node_registry import WORKFLOW_NODES, get_allowed_node_types
 from app.services.ai_workflow.prompt_builder import PromptBuilder
@@ -12,6 +13,8 @@ from app.services.ai_workflow.service import AIWorkflowCompilerService
 from app.services.llm.base import LLMProvider
 
 client = TestClient(app)
+if settings.RAG_SERVICE_API_KEY:
+    client.headers.update({"X-API-Key": settings.RAG_SERVICE_API_KEY})
 
 # ── 1. Node Registry Tests ──────────────────────────────────────────────────
 
@@ -203,7 +206,6 @@ def test_generate_ai_workflow_endpoint_success():
         "name": "Customer Request Processing",
         "description": "Workflow to process customer incoming contact requests",
         "method": "ai_confirmed",
-        "team_id": 12,
         "definition": {
             "trigger": {"type": "form-trigger", "config": {"formName": "Customer Contact Form"}},
             "nodes": [
@@ -407,7 +409,7 @@ def test_generate_ai_workflow_auto_repair_loop():
     with patch("app.api.endpoints.ai_workflow_compiler_service", service):
         response = client.post(
             "/api/v1/ai/workflows/generate",
-            json={"goal": "Test workflow auto repair loop execution"}
+            json={"prompt": "Test workflow auto repair loop execution"}
         )
 
     assert response.status_code == 200
@@ -427,7 +429,7 @@ def test_generate_ai_workflow_fallback_on_unconfigured_llm():
     with patch("app.api.endpoints.ai_workflow_compiler_service", service):
         response = client.post(
             "/api/v1/ai/workflows/generate",
-            json={"goal": "Test fallback compiler when LLM fails"}
+            json={"prompt": "Test fallback compiler when LLM fails"}
         )
 
     assert response.status_code == 200
@@ -545,7 +547,7 @@ def test_auto_repair_fixes_non_ascii_id_and_fake_emails():
     with patch("app.api.endpoints.ai_workflow_compiler_service", service):
         response = client.post(
             "/api/v1/ai/workflows/generate",
-            json={"goal": "Test repair of non-ASCII IDs and fake emails"}
+            json={"prompt": "Test repair of non-ASCII IDs and fake emails"}
         )
 
     assert response.status_code == 200

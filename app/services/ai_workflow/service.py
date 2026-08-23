@@ -55,16 +55,17 @@ class AIWorkflowCompilerService:
 
     async def _retrieve_context(self, request: AIWorkflowRequest) -> Tuple[str, List[str]]:
         """
-        If article_ids were supplied, retrieves the most relevant indexed chunks
-        (hybrid search + reranking, same pipeline as /search and /chat) and formats
-        them as reference material for the generation prompt.
-        Returns (formatted_context_text, article_ids_actually_used) - both empty if
-        no article_ids were given or nothing relevant was found.
+        Retrieves the most relevant indexed chunks for request.tenant_id (hybrid search +
+        reranking, same pipeline as /search and /chat) and formats them as reference material
+        for the generation prompt. Retrieval is scoped to that tenant only - no tenant_id means
+        no documents are used as grounding context, matching search_collection's own semantics.
+        Returns (formatted_context_text, article_ids_actually_used) - both empty if no tenant_id
+        was given or nothing relevant was found.
         """
-        if not request.article_ids:
+        if not request.tenant_id:
             return "", []
 
-        query_text = (request.prompt or getattr(request, "goal", None) or "").strip()
+        query_text = (request.prompt or request.goal or "").strip()
         if not query_text:
             return "", []
 
@@ -74,10 +75,10 @@ class AIWorkflowCompilerService:
                 query_vector=query_vector,
                 query_text=query_text,
                 limit=CONTEXT_RETRIEVAL_LIMIT,
-                article_ids=request.article_ids,
+                tenant_id=request.tenant_id,
             )
             if not raw_results:
-                logger.info("No indexed content found for article_ids=%s", request.article_ids)
+                logger.info("No indexed content found for tenant_id=%s", request.tenant_id)
                 return "", []
 
             candidates = []
@@ -104,7 +105,7 @@ class AIWorkflowCompilerService:
 
             return "\n\n".join(sections), used_ids
         except Exception as e:
-            logger.warning("Context retrieval for article_ids=%s failed (%s); generating without it.", request.article_ids, e)
+            logger.warning("Context retrieval for tenant_id=%s failed (%s); generating without it.", request.tenant_id, e)
             return "", []
 
     def _build_fallback_workflow(self, request: AIWorkflowRequest) -> GeneratedWorkflow:
@@ -172,7 +173,6 @@ class AIWorkflowCompilerService:
             name=name,
             description=desc,
             method="fallback",
-            team_id=request.team_id,
             template_id=None,
             definition=definition
         )
@@ -272,9 +272,8 @@ class AIWorkflowCompilerService:
             wf_method = "ai_repaired" if attempts > 1 else "ai_confirmed"
             generated_wf = GeneratedWorkflow(
                 name=current_raw.get("name") or request.workflow_name or "Workflow",
-                description=current_raw.get("description") or getattr(request, "goal", None) or request.prompt or "Workflow",
+                description=current_raw.get("description") or request.goal or request.prompt or "Workflow",
                 method=wf_method,
-                team_id=request.team_id or current_raw.get("team_id"),
                 template_id=current_raw.get("template_id"),
                 definition=wf_def
             )

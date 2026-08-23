@@ -10,10 +10,13 @@ os.environ["QDRANT_COLLECTION"] = "test_knowledge_base"
 os.environ["EMBEDDING_MODEL"] = "mock-model"
 
 from app.main import app
+from app.config.settings import settings
 from app.services.document_processor import DocumentProcessor
 from app.api.endpoints import embedding_service, vector_db_service, reranker_service
 
 client = TestClient(app)
+if settings.RAG_SERVICE_API_KEY:
+    client.headers.update({"X-API-Key": settings.RAG_SERVICE_API_KEY})
 
 DUMMY_VECTOR = [0.1] * 768
 DUMMY_VECTORS = [[0.1] * 768]
