@@ -10,6 +10,8 @@ logger = logging.getLogger("workflow_validator")
 
 # Regex for ASCII-only node IDs
 ASCII_NODE_ID_PATTERN = re.compile(r'^[a-zA-Z0-9_\-]+$')
+# Regex for detecting Arabic script to enforce English-only generation
+ARABIC_CHAR_PATTERN = re.compile(r'[\u0600-\u06FF]')
 
 # Domains prohibited as fake operational values
 PROHIBITED_EMAIL_DOMAINS = {"example.com", "example.org", "test.com", "fake.com", "domain.com"}
@@ -17,7 +19,7 @@ PROHIBITED_EMAIL_DOMAINS = {"example.com", "example.org", "test.com", "fake.com"
 class WorkflowValidator:
     """
     Two-Stage Workflow Validation with Structural & Semantic Checks:
-    Stage 1: Local structural & semantic validation (ASCII Node IDs, no fake emails, canonical expressions, edge graph integrity, default branches).
+    Stage 1: Local structural & semantic validation (ASCII Node IDs, English-only text, trigger in nodes array, terminate end nodes, no fake emails, canonical expressions, edge graph integrity, default branches).
     Stage 2: Backend workflow validation (/api/v1/workflows/validate).
     """
 
@@ -30,6 +32,14 @@ class WorkflowValidator:
 
         if not isinstance(definition, dict):
             return ValidationResult(is_publishable=False, errors=["Definition must be a JSON object."])
+
+        # English-only check for workflow name and description
+        wf_name = definition.get("name", "")
+        wf_desc = definition.get("description", "")
+        if ARABIC_CHAR_PATTERN.search(str(wf_name)):
+            errors.append(f"Workflow name '{wf_name}' contains Arabic characters. All workflow metadata must be strictly in English.")
+        if ARABIC_CHAR_PATTERN.search(str(wf_desc)):
+            errors.append("Workflow description contains Arabic characters. All workflow metadata must be strictly in English.")
 
         # 0. Variables validation
         variables = definition.get("variables", [])
@@ -46,14 +56,15 @@ class WorkflowValidator:
 
         # 1. Trigger validation
         trigger = definition.get("trigger")
+        trigger_type = None
         if not trigger or not isinstance(trigger, dict):
             errors.append("Workflow definition must contain a 'trigger' object.")
         else:
-            t_type = trigger.get("type")
-            if not t_type:
+            trigger_type = trigger.get("type")
+            if not trigger_type:
                 errors.append("Trigger must have a 'type' field.")
-            elif t_type not in WORKFLOW_NODES:
-                errors.append(f"Invalid trigger type '{t_type}'. Must be one of available triggers.")
+            elif trigger_type not in WORKFLOW_NODES:
+                errors.append(f"Invalid trigger type '{trigger_type}'. Must be one of available triggers.")
 
         # 2. Nodes validation
         nodes = definition.get("nodes", [])
@@ -61,13 +72,27 @@ class WorkflowValidator:
             errors.append("'nodes' must be a list.")
             nodes = []
 
+        # Check trigger node is present inside nodes list
+        if trigger_type:
+            has_trigger_in_nodes = any(
+                isinstance(n, dict) and (n.get("id") == trigger_type or n.get("type") == trigger_type or n.get("id") == "trigger")
+                for n in nodes
+            )
+            if not has_trigger_in_nodes:
+                errors.append(f"Trigger node '{trigger_type}' must be present inside the 'nodes' array to ensure valid data flow execution.")
+
+        # Check at least one terminate node is present in nodes list
+        has_terminate_node = any(
+            isinstance(n, dict) and n.get("type") == "terminate"
+            for n in nodes
+        )
+        if not has_terminate_node:
+            errors.append("Workflow definition must contain at least one 'terminate' node to mark the end of execution.")
+
         node_ids = set()
         trigger_keys = set()
-        if trigger and isinstance(trigger, dict) and trigger.get("type"):
-            trigger_type = str(trigger.get("type"))
-            node_ids.add(trigger_type)
-            node_ids.add("trigger")
-            trigger_keys.add(trigger_type)
+        if trigger_type:
+            trigger_keys.add(str(trigger_type))
             trigger_keys.add("trigger")
 
         for i, node in enumerate(nodes):
@@ -77,6 +102,7 @@ class WorkflowValidator:
 
             node_id = node.get("id")
             node_type = node.get("type")
+            node_label = node.get("label", "")
 
             if not node_id:
                 errors.append(f"Node at index {i} is missing an 'id'.")
@@ -87,10 +113,17 @@ class WorkflowValidator:
             else:
                 node_ids.add(str(node_id))
 
+            if ARABIC_CHAR_PATTERN.search(str(node_label)):
+                errors.append(f"Node '{node_id or i}' label '{node_label}' contains Arabic characters. Node labels must be strictly in English.")
+
             if not node_type:
                 errors.append(f"Node '{node_id or i}' is missing a 'type'.")
             elif node_type not in WORKFLOW_NODES:
                 errors.append(f"Unknown node type '{node_type}' for node '{node_id}'.")
+
+        if trigger_type:
+            node_ids.add(str(trigger_type))
+            node_ids.add("trigger")
 
         # 2b. Node config validation (with complete node_ids knowledge)
         for i, node in enumerate(nodes):
@@ -115,7 +148,7 @@ class WorkflowValidator:
                 # Check fake emails
                 for domain in PROHIBITED_EMAIL_DOMAINS:
                     if domain in val_str.lower():
-                        errors.append(f"Node '{node_id}' field '{f_name}' contains fake domain '{domain}'. Use {{system.sender_email}} or {{trigger.email}} instead.")
+                        errors.append(f"Node '{node_id}' field '{f_name}' contains fake domain '{domain}'. Use {{context.sender_email}} or {{context.email}} instead.")
 
                 # Check expression placeholders against node_ids and variable_names
                 expr_errs = validate_text_expressions(val_str, valid_node_ids=node_ids, valid_variable_names=variable_names)
@@ -177,7 +210,8 @@ class WorkflowValidator:
                 for e_err in expr_errs:
                     errors.append(f"Edge at index {j} condition_expression: {e_err}")
 
-        # 4. Graph Integrity: Reachability / Orphan Nodes
+        # 4. Graph Integrity: Reachability / Orphan Nodes & Terminate Leaf Validation
+        visited = set()
         if trigger_keys and nodes:
             start_nodes = list(trigger_keys)
             visited = set(start_nodes)
@@ -196,6 +230,19 @@ class WorkflowValidator:
             ]
             if unreachable_nodes:
                 errors.append(f"Orphan / Unreachable node(s) detected: {unreachable_nodes}. All nodes must be reachable from the trigger.")
+
+            # Ensure all leaf nodes (reachable nodes with 0 outgoing edges, excluding trigger) are of type 'terminate'
+            for n in nodes:
+                if not isinstance(n, dict):
+                    continue
+                n_id = str(n.get("id"))
+                n_type = str(n.get("type"))
+                if n_id in visited and n_id not in trigger_keys:
+                    out_count = len(outgoing_edges_by_src.get(n_id, []))
+                    if out_count == 0 and n_type != "terminate":
+                        errors.append(f"Leaf node '{n_id}' ({n_type}) has no outgoing edges and must be a 'terminate' node.")
+                    elif n_type == "terminate" and out_count > 0:
+                        warnings.append(f"Terminate node '{n_id}' has {out_count} outgoing edge(s); terminate nodes should normally be leaf end nodes.")
 
         # 5. Graph Integrity: Cycle Detection (DFS)
         adj: Dict[str, List[str]] = {}
@@ -239,7 +286,7 @@ class WorkflowValidator:
                 continue
             n_id = node.get("id")
             n_type = node.get("type")
-            if n_id and is_branching_node(n_type):
+            if n_id and is_branching_node(n_type) and n_type not in ["parallel-split"]:
                 out_edges = outgoing_edges_by_src.get(str(n_id), [])
                 if len(out_edges) > 1:
                     has_default = any(e.get("is_default_branch") is True for e in out_edges)

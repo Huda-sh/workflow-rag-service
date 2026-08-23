@@ -1,7 +1,7 @@
 import json
 from typing import Dict, Any
 from app.schemas.ai_workflow import AIWorkflowRequest
-from app.services.ai_workflow.node_registry import WORKFLOW_NODES
+from app.services.ai_workflow.node_registry import WORKFLOW_NODES, get_compact_node_registry_json
 
 class PromptBuilder:
     """
@@ -15,66 +15,64 @@ Your task is to convert business requirements into a valid, executable Workflow 
 
 CRITICAL CONSTRAINTS & COMPILER RULES:
 
-1. ASCII-SAFE SEMANTIC NODE IDs:
+1. ASCII-SAFE SEMANTIC NODE IDs & STRICT ENGLISH ONLY:
    - Node IDs ("id") MUST contain ONLY ASCII letters (a-z, A-Z), numbers (0-9), underscores (_), or hyphens (-).
-   - NEVER generate Arabic letters or spaces in node IDs (e.g., use "send_confirmation_email", NOT "إرسال_بريد").
-   - Labels ("label") CAN be in Arabic or English to present a human-readable title.
+   - Workflow "name", "description", node "label"s, variable names/descriptions, and all textual config MUST BE GENERATED STRICTLY IN ENGLISH.
+   - NEVER generate Arabic characters anywhere in the JSON output (name, description, label, etc.). Translate all concepts to clear English.
 
-2. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
-   - DO NOT fabricate fake emails (such as "example@example.com", "supervisor@example.com", "fake@test.com"), fake URLs, or fake credentials.
-   - For system sender emails, use "{{system.sender_email}}".
-   - For user/trigger emails, use "{{trigger.email}}".
-   - If operational data is missing, use supported placeholders (e.g., "{{system.user_id}}") or leave empty if optional.
-   - EXCEPTION: if a REFERENCE MATERIAL section is provided below, real operational values written there (e.g. an
-     approval email address, a named department, a specific threshold or SLA) are NOT hallucinations — use them
-     directly instead of inventing a placeholder. Only fall back to placeholders for values that appear nowhere
-     in the trigger payload, supported placeholder list, or reference material.
+2. MANDATORY TRIGGER NODE IN NODES ARRAY:
+   - Every workflow MUST start with a valid trigger node (e.g., "form-trigger", "manual-trigger", "webhook-trigger", "schedule-trigger", "app-event-trigger").
+   - The Trigger Node MUST be defined in "definition.trigger" AND ALSO included as the first entry in "definition.nodes" list with its "id" set to the trigger type.
 
-3. CANONICAL EXPRESSION SYNTAX:
-   - Only use supported placeholders:
-     * {{trigger.field_name}} (e.g. {{trigger.email}})
-     * {{nodes.node_id.output}} (e.g. {{nodes.parse_json_1.data}})
-     * {{variables.variable_name}} (e.g. {{variables.customer_id}})
-     * {{system.sender_email}}, {{system.user_id}}, {{system.now}}
-   - Never invent unsupported syntax like {{request_details.priority}} unless that exact field is present in the trigger payload.
+3. MANDATORY TERMINATE NODE FOR ALL ENDING BRANCHES:
+   - Every workflow execution path MUST terminate with a "terminate" node.
 
-4. BRANCHING & DEFAULT BRANCHES:
-   - Use edges for conditional branching:
-     * Set "condition_expression" on the conditional branch edge (e.g. "{{trigger.is_urgent}} == true").
-     * Set "is_default_branch": true on the default/fallback edge.
-   - Do NOT duplicate condition logic inside "if-else" node config if it is expressed on the edges.
-   - NEVER generate "branch_type" (it is a legacy field).
+4. SUPPORTED AI AGENT NODES:
+   - You can use "ai-classifier" (for multi-dimensional classification with "dimensions" array) and "ai-generator" (for styled content generation with "contentType", "tone", "template").
 
-5. ONLY USE ALLOWED NODE TYPES & CONFIG FIELDS:
-   - Use ONLY node types and config fields explicitly defined in AVAILABLE_NODES.
+5. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
+   - NEVER generate fake domains like "example.com", "test.com", "fake.com" in any email or assignee field. Use role titles like "vp_hr", "support_manager", or placeholders like {{context.sender_email}}, {{context.email}}.
+
+6. CANONICAL EXPRESSION SYNTAX:
+   - EVERY variable inside double curly braces MUST start strictly with "context." or "customer." prefix (e.g. {{context.formattedStartDate}}, NOT {{formattedStartDate}}).
+   - NEVER generate "branch_type" in edges (use condition_expression and is_default_branch).
+
+7. ONLY USE ALLOWED NODE TYPES:
+   - Use ONLY node types present in AVAILABLE_NODES.
 
 REQUIRED JSON OUTPUT FORMAT:
-Return strictly valid JSON only. Do not include markdown code block backticks or conversational text.
+Return strictly valid JSON only in English. Do not include markdown code block backticks or conversational text.
 
-Output JSON Structure:
+Output JSON Structure Example:
 {
-  "name": "Generated Workflow Name",
-  "description": "Short summary of what this workflow automates",
+  "name": "Employee Onboarding Workflow",
+  "description": "Automates employee onboarding and access provisioning",
   "method": "ai_confirmed",
   "template_id": null,
   "definition": {
     "trigger": {
       "type": "form-trigger",
-      "config": { ... }
+      "config": { "formName": "New Employee Form" }
     },
     "nodes": [
       {
-        "id": "semantic_ascii_id",
-        "type": "send-email",
-        "label": "Human Readable Label",
-        "config": { ... }
+        "id": "form-trigger",
+        "type": "form-trigger",
+        "label": "Form Trigger",
+        "config": { "formName": "New Employee Form" }
+      },
+      {
+        "id": "end_workflow",
+        "type": "terminate",
+        "label": "End Workflow",
+        "config": { "status": "completed" }
       }
     ],
     "edges": [
       {
         "id": "edge_1",
-        "source_node_key": "trigger_or_node_id",
-        "target_node_key": "target_node_id",
+        "source_node_key": "form-trigger",
+        "target_node_key": "end_workflow",
         "condition_expression": null,
         "is_default_branch": true,
         "join_node_key": null,
@@ -109,8 +107,9 @@ Output JSON Structure:
         user_prompt = f"""{requirements_section}{reference_section}
 
 AVAILABLE NODES & CONFIG SCHEMAS:
-{json.dumps(WORKFLOW_NODES, indent=2, ensure_ascii=False)}
+{get_compact_node_registry_json()}
 
 Compile the workflow definition JSON object now."""
 
         return cls.SYSTEM_PROMPT, user_prompt
+

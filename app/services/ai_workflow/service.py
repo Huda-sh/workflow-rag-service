@@ -1,4 +1,6 @@
 import logging
+import json
+import re
 from typing import Optional, Dict, Any, List, Tuple
 
 from app.schemas.ai_workflow import (
@@ -109,24 +111,37 @@ class AIWorkflowCompilerService:
     def _build_fallback_workflow(self, request: AIWorkflowRequest) -> GeneratedWorkflow:
         """
         Creates a valid default fallback workflow structure when LLM is unavailable.
+        Strictly in English with trigger node in nodes array and terminate end node.
         """
-        name = request.workflow_name or "المعالجة الآلية للطلبات"
-        goal_text = request.prompt or "معالجة الطلبات تلقائياً"
-        desc = f"وورك فلو تلقائي لتحقيق الهدف: {goal_text[:60]}"
+        name = request.workflow_name or "Automated Request Processing"
+        goal_text = request.goal or request.prompt or "Process requests automatically"
+        desc = f"Automated workflow to achieve: {goal_text[:60]}"
         
         trigger = WorkflowTrigger(type="form-trigger", config={"formName": name, "accessLevel": "public"})
         nodes = [
             WorkflowNode(
+                id="form-trigger",
+                type="form-trigger",
+                label="Form Trigger",
+                config={"formName": name, "accessLevel": "public"}
+            ),
+            WorkflowNode(
                 id="send_confirmation",
                 type="send-email",
-                label="إرسال تأكيد عبر البريد",
-                config={"from": "{{system.sender_email}}", "to": "{{trigger.email}}", "subject": "تم استلام طلبك بنجاح"}
+                label="Send Email Confirmation",
+                config={"from": "{{context.sender_email}}", "to": "{{context.email}}", "subject": "Request Received Successfully"}
             ),
             WorkflowNode(
                 id="assign_human_task",
                 type="human-task",
-                label="مراجعة الطلب بواسطة الموظف",
-                config={"taskName": "معالجة طلب العميل", "taskType": "review", "outcomes": ["approved", "rejected"]}
+                label="Review Request",
+                config={"taskName": "Review Request", "taskType": "review", "outcomes": ["approved", "rejected"]}
+            ),
+            WorkflowNode(
+                id="end_workflow",
+                type="terminate",
+                label="End Workflow",
+                config={"status": "completed"}
             )
         ]
         edges = [
@@ -143,6 +158,13 @@ class AIWorkflowCompilerService:
                 target_node_key="assign_human_task",
                 is_default_branch=True,
                 sort_order=2
+            ),
+            WorkflowEdge(
+                id="edge_3",
+                source_node_key="assign_human_task",
+                target_node_key="end_workflow",
+                is_default_branch=True,
+                sort_order=3
             )
         ]
         
@@ -154,6 +176,47 @@ class AIWorkflowCompilerService:
             template_id=None,
             definition=definition
         )
+
+    def _heal_config_obj(self, obj: Any) -> Any:
+        if isinstance(obj, str):
+            # 1. Replace fake domains (e.g. assignee: vp_hr@example.com -> vp_hr)
+            obj = re.sub(r'[\w\.-]+@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', r'{{context.email}}', obj)
+            obj = re.sub(r'@(?:example\.com|example\.org|test\.com|fake\.com|domain\.com)', '', obj)
+            # 2. Auto-prefix non-canonical placeholders e.g. {{trigger.duration}} -> {{context.duration}}, {{formattedStartDate}} -> {{context.formattedStartDate}}
+            def fix_placeholder(match):
+                inner = match.group(1).strip()
+                if inner.startswith(("context.", "customer.")):
+                    return match.group(0)
+                cleaned_inner = re.sub(r'^(?:trigger|input|data|payload|node|event|system|variables|vars|request)\.', '', inner)
+                return f"{{{{context.{cleaned_inner}}}}}"
+
+            obj = re.sub(r'\{\{\s*([a-zA-Z0-9_\-\.]+)\s*\}\}', fix_placeholder, obj)
+            return obj
+        elif isinstance(obj, dict):
+            return {k: self._heal_config_obj(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [self._heal_config_obj(v) for v in obj]
+        return obj
+
+    def _normalize_definition_dict(self, raw_dict: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(raw_dict, dict):
+            return {}
+        def_dict = raw_dict.get("definition", raw_dict) if isinstance(raw_dict.get("definition"), dict) else raw_dict
+
+        # Normalize string trigger e.g. "trigger": "form-trigger"
+        trig = def_dict.get("trigger")
+        if isinstance(trig, str):
+            def_dict["trigger"] = {"type": trig, "config": {}}
+
+        if "edges" not in def_dict or not isinstance(def_dict.get("edges"), list):
+            def_dict["edges"] = []
+
+        if "nodes" not in def_dict or not isinstance(def_dict.get("nodes"), list):
+            def_dict["nodes"] = []
+
+        # Auto-heal config values for fake domains and missing canonical prefixes
+        return self._heal_config_obj(def_dict)
+
 
     async def compile_workflow(self, request: AIWorkflowRequest) -> AIWorkflowResponse:
         attempts = 0
@@ -182,7 +245,7 @@ class AIWorkflowCompilerService:
 
         # Loop: Validate & Repair (Max 3 attempts)
         while attempts <= MAX_REPAIR_ATTEMPTS:
-            definition_dict = current_raw.get("definition", current_raw) if isinstance(current_raw, dict) else {}
+            definition_dict = self._normalize_definition_dict(current_raw)
             validation_res = await WorkflowValidator.validate(definition_dict)
 
             if validation_res.is_publishable:
@@ -204,7 +267,7 @@ class AIWorkflowCompilerService:
 
         # Construct final Pydantic model
         try:
-            def_dict = current_raw.get("definition", current_raw) if isinstance(current_raw, dict) else {}
+            def_dict = self._normalize_definition_dict(current_raw)
             wf_def = WorkflowDefinition.model_validate(def_dict)
             wf_method = "ai_repaired" if attempts > 1 else "ai_confirmed"
             generated_wf = GeneratedWorkflow(

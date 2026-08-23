@@ -3,6 +3,7 @@ Canonical Node Registry for AI Workflow Compiler.
 Defines supported trigger and node types, their categories, descriptions, runtime capabilities, and allowed config fields.
 """
 
+import json
 from typing import Dict, Any
 
 WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
@@ -151,6 +152,15 @@ WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
             "accumulator": {"type": "text", "required": False}
         }
     },
+    "terminate": {
+        "category": "control",
+        "description": "End workflow execution",
+        "supports_branching": False,
+        "config": {
+            "status": {"type": "select", "required": False, "options": ["completed", "failed", "cancelled"], "default": "completed"},
+            "reason": {"type": "text", "required": False, "description": "Termination message or reason"}
+        }
+    },
 
     # ── DATA ─────────────────────────────────────────────────────────────────
     "set-variables": {
@@ -272,11 +282,12 @@ WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
     },
     "ai-classifier": {
         "category": "ai",
-        "description": "Classify data using AI model",
+        "description": "Classify data using AI model across defined classification dimensions",
         "supports_branching": False,
         "config": {
-            "dimensions": {"type": "json", "required": True},
-            "kbDocs": {"type": "tags", "required": False}
+            "dimensions": {"type": "json", "required": True, "description": "List of classification dimensions with name and options"},
+            "kbDocs": {"type": "tags", "required": False, "description": "Knowledge base document IDs"},
+            "contextVars": {"type": "tags", "required": False, "description": "Context variable mapping"}
         }
     },
     "ai-summarizer": {
@@ -319,12 +330,14 @@ WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
     },
     "ai-generator": {
         "category": "ai",
-        "description": "Generate content with AI",
+        "description": "Generate content with AI using content type, tone, and placeholder template",
         "supports_branching": False,
         "config": {
-            "contentType": {"type": "select", "required": False, "options": ["email", "proposal", "report", "social"]},
-            "tone": {"type": "text", "required": False},
-            "template": {"type": "textarea", "required": False}
+            "contentType": {"type": "select", "required": True, "options": ["email", "proposal", "report", "social"]},
+            "tone": {"type": "select", "required": True, "options": ["professional", "friendly", "urgent"]},
+            "template": {"type": "textarea", "required": True, "description": "Rich text template with placeholders"},
+            "kbDocs": {"type": "tags", "required": False, "description": "Knowledge base document IDs"},
+            "contextVars": {"type": "tags", "required": False, "description": "Context variable mapping"}
         }
     },
 
@@ -369,3 +382,15 @@ def is_branching_node(node_type: str) -> bool:
     """Returns True if node type originates conditional branches."""
     node_info = WORKFLOW_NODES.get(node_type)
     return node_info.get("supports_branching", False) if node_info else False
+
+def get_compact_node_registry_json() -> str:
+    """Returns compact JSON string of workflow nodes to optimize LLM prompt payload size."""
+    compact = {}
+    for n_type, n_info in WORKFLOW_NODES.items():
+        compact[n_type] = {
+            "category": n_info.get("category"),
+            "description": n_info.get("description"),
+            "config": {k: v.get("type") for k, v in n_info.get("config", {}).items()}
+        }
+    return json.dumps(compact, separators=(',', ':'), ensure_ascii=False)
+
