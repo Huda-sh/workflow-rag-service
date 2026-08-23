@@ -89,12 +89,13 @@ Output JSON Structure Example:
     def build_prompts(cls, request: AIWorkflowRequest, context_text: str = "") -> tuple[str, str]:
         """
         Builds system and user prompts given an AIWorkflowRequest.
-        `context_text` is pre-formatted reference material retrieved for request.tenant_id
-        (see AIWorkflowCompilerService._retrieve_context), if any.
+        Supports single unified prompt as well as legacy structured fields.
+        `context_text` is pre-formatted reference material retrieved from the
+        requested tenant_id / article_ids, if any.
         """
-        requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
+        if request.prompt:
+            requirements_section = f"""USER WORKFLOW PROMPT / REQUIREMENTS:
 {request.prompt}"""
-<<<<<<< HEAD
             if request.workflow_name:
                 requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
             if request.trigger_description:
@@ -125,10 +126,6 @@ Conditions / Branching Rules:
 
 Additional Requirements:
 {request.additional_requirements or "None"}"""
-=======
-        if request.workflow_name:
-            requirements_section += f"\n\nSuggested Workflow Name:\n{request.workflow_name}"
->>>>>>> 1968af1c7da655c140984a4493392bfbb3a34aa4
 
         reference_section = ""
         if context_text.strip():
@@ -145,4 +142,3 @@ AVAILABLE NODES & CONFIG SCHEMAS:
 Compile the workflow definition JSON object now."""
 
         return cls.SYSTEM_PROMPT, user_prompt
-
