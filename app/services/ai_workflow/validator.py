@@ -63,8 +63,8 @@ class WorkflowValidator:
             trigger_type = trigger.get("type")
             if not trigger_type:
                 errors.append("Trigger must have a 'type' field.")
-            elif trigger_type not in WORKFLOW_NODES:
-                errors.append(f"Invalid trigger type '{trigger_type}'. Must be one of available triggers.")
+            elif trigger_type != "form-trigger":
+                errors.append(f"Invalid trigger type '{trigger_type}'. Only 'form-trigger' is allowed as workflow trigger.")
 
         # 2. Nodes validation
         nodes = definition.get("nodes", [])
@@ -83,11 +83,11 @@ class WorkflowValidator:
 
         # Check at least one terminate node is present in nodes list
         has_terminate_node = any(
-            isinstance(n, dict) and n.get("type") == "terminate"
+            isinstance(n, dict) and n.get("type") in ("terminate", "termination-node")
             for n in nodes
         )
         if not has_terminate_node:
-            errors.append("Workflow definition must contain at least one 'terminate' node to mark the end of execution.")
+            errors.append("Workflow definition must contain at least one 'terminate' or 'termination-node' node to mark the end of execution.")
 
         node_ids = set()
         trigger_keys = set()
@@ -239,9 +239,9 @@ class WorkflowValidator:
                 n_type = str(n.get("type"))
                 if n_id in visited and n_id not in trigger_keys:
                     out_count = len(outgoing_edges_by_src.get(n_id, []))
-                    if out_count == 0 and n_type != "terminate":
-                        errors.append(f"Leaf node '{n_id}' ({n_type}) has no outgoing edges and must be a 'terminate' node.")
-                    elif n_type == "terminate" and out_count > 0:
+                    if out_count == 0 and n_type not in ("terminate", "termination-node"):
+                        errors.append(f"Leaf node '{n_id}' ({n_type}) has no outgoing edges and must be a 'terminate' or 'termination-node' node.")
+                    elif n_type in ("terminate", "termination-node") and out_count > 0:
                         warnings.append(f"Terminate node '{n_id}' has {out_count} outgoing edge(s); terminate nodes should normally be leaf end nodes.")
 
         # 5. Graph Integrity: Cycle Detection (DFS)

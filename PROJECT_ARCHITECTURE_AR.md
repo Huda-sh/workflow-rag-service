@@ -143,7 +143,7 @@
 
 الـ node registry يضم الأنواع التالية:
 
-- Triggers: `manual-trigger`, `webhook-trigger`, `form-trigger`, `schedule-trigger`, `app-event-trigger`
+- Triggers: `form-trigger` (Trigger وحيد للـ Workflows) و `dynamic-entry` (لـ Sub-flows)
 - Actions/Data/Control/Integration nodes متعددة
 - AI nodes: `ai-router`, `ai-classifier`, `ai-summarizer`, `ai-custom`, `ai-extractor`, `ai-sentiment`, `ai-generator`
 - Dynamic node: `dynamic-flow`

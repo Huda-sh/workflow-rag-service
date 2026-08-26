@@ -21,14 +21,14 @@ CRITICAL CONSTRAINTS & COMPILER RULES:
    - NEVER generate Arabic characters anywhere in the JSON output (name, description, label, etc.). Translate all concepts to clear English.
 
 2. MANDATORY TRIGGER NODE IN NODES ARRAY:
-   - Every workflow MUST start with a valid trigger node (e.g., "form-trigger", "manual-trigger", "webhook-trigger", "schedule-trigger", "app-event-trigger").
-   - The Trigger Node MUST be defined in "definition.trigger" AND ALSO included as the first entry in "definition.nodes" list with its "id" set to the trigger type.
+   - Every workflow MUST start strictly with the "form-trigger" node.
+   - The Trigger Node MUST be defined in "definition.trigger" AND ALSO included as the first entry in "definition.nodes" list with its "id" set to "form-trigger" and "type" set to "form-trigger".
 
 3. MANDATORY TERMINATE NODE FOR ALL ENDING BRANCHES:
-   - Every workflow execution path MUST terminate with a "terminate" node.
+   - Every workflow execution path MUST terminate with a "termination-node" (or "terminate") node.
 
 4. SUPPORTED AI AGENT NODES:
-   - You can use "ai-classifier" (for multi-dimensional classification with "dimensions" array) and "ai-generator" (for styled content generation with "contentType", "tone", "template").
+   - You can use "ai-classifier" (for multi-dimensional classification with "dimensions" array) and "ai-generator" (for styled content generation with "prompt", "tone", "outputVariable").
 
 5. NEVER INVENT OPERATIONAL DATA / NO HALLUCINATED VALUES:
    - NEVER generate fake domains like "example.com", "test.com", "fake.com" in any email or assignee field. Use role titles like "vp_hr", "support_manager", or placeholders like {{context.sender_email}}, {{context.email}}.
@@ -63,9 +63,9 @@ Output JSON Structure Example:
       },
       {
         "id": "end_workflow",
-        "type": "terminate",
+        "type": "termination-node",
         "label": "End Workflow",
-        "config": { "status": "completed" }
+        "config": {}
       }
     ],
     "edges": [
@@ -116,7 +116,7 @@ Goal / Purpose:
 {getattr(request, "goal", None) or request.prompt or "Automated Workflow"}
 
 Trigger Event (What starts it):
-{request.trigger_description or "Manual or form trigger"}
+{request.trigger_description or "Form trigger"}
 
 Execution Steps:
 {json.dumps(request.steps, ensure_ascii=False) if request.steps else "Automatically execute steps needed to fulfill goal"}
