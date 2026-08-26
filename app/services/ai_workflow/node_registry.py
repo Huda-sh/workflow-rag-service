@@ -132,7 +132,8 @@ WORKFLOW_NODES: Dict[str, Dict[str, Any]] = {
         "config": {
             "dimensions": {"type": "json", "required": False, "description": "Classification dimensions"},
             "kbDocs": {"type": "tags", "required": False, "description": "Knowledge base documents"},
-            "contextVars": {"type": "tags", "required": False, "description": "Context variables"}
+            "contextVars": {"type": "tags", "required": False, "description": "Context variables"},
+            "outputVariable": {"type": "text", "required": False, "description": "Output Variable Name"}
         }
     },
     "ai-custom": {
