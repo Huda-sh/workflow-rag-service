@@ -54,7 +54,13 @@ class GroqProvider(LLMProvider):
 
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
-            response.raise_for_status()
+            if response.is_error:
+                # raise_for_status() drops the body, which is where the provider says what
+                # actually went wrong (a 404 here carries "model_not_found" for self.model).
+                raise RuntimeError(
+                    f"LLM request failed [{response.status_code}] model={self.model} "
+                    f"url={self.base_url}/chat/completions: {response.text}"
+                )
             data = response.json()
             raw_text = data["choices"][0]["message"]["content"].strip()
 
