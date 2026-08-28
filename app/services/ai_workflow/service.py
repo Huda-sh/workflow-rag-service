@@ -133,13 +133,13 @@ class AIWorkflowCompilerService:
             ),
             WorkflowNode(
                 id="assign_human_task",
-                type="human-task",
+                type="task-node",
                 label="Review Request",
-                config={"taskName": "Review Request", "taskType": "review", "outcomes": ["approved", "rejected"]}
+                config={"title": "Review Request", "description": "Review submission", "assignTo": "manager"}
             ),
             WorkflowNode(
                 id="end_workflow",
-                type="terminate",
+                type="termination-node",
                 label="End Workflow",
                 config={"status": "completed"}
             )

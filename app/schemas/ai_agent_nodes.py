@@ -8,6 +8,7 @@ class AIGenerateRequest(BaseModel):
     tenant_id: str = Field(..., description="Tenant ID (server-set by Laravel)")
     tone: Optional[str] = Field(None, description="Free-text communication tone e.g. 'friendly'")
     article_ids: Optional[List[str]] = Field(default_factory=list, description="Optional document IDs for grounding")
+    output_variable: Optional[str] = Field(None, description="Optional variable name to store generated output")
 
     @model_validator(mode='after')
     def validate_fields(self):
@@ -22,12 +23,14 @@ class AIGenerateResponse(BaseModel):
     content: str = Field("", description="The generated text")
     provider: str = Field("groq", description="Which LLM provider produced content, or 'fallback'")
     documents_used: List[str] = Field(default_factory=list, description="IDs of documents used for grounding")
+    output_variable: Optional[str] = Field(None, description="Variable name where content is stored")
     error: Optional[str] = Field(None, description="Error message if soft failure")
 
 class AIClassifyRequest(BaseModel):
     text: str = Field(..., description="Text to classify")
     categories: List[str] = Field(..., description="List of allowed categories (at least 2 required)")
     tenant_id: Optional[str] = Field(None, description="Tenant ID")
+    output_variable: Optional[str] = Field(None, description="Optional variable name to store classification result")
 
     @model_validator(mode='after')
     def validate_categories(self):
@@ -41,4 +44,5 @@ class AIClassifyResponse(BaseModel):
     success: bool
     classification: Optional[str] = Field(None, description="Selected category from request")
     confidence: float = Field(0.0, description="Confidence score between 0 and 1")
+    output_variable: Optional[str] = Field(None, description="Variable name where classification is stored")
     error: Optional[str] = Field(None, description="Error message if soft failure")

@@ -151,14 +151,14 @@ def test_validator_rejects_arabic_text():
 
 def test_validator_rejects_branch_type():
     invalid_def = {
-        "trigger": {"type": "manual-trigger", "config": {}},
+        "trigger": {"type": "form-trigger", "config": {}},
         "nodes": [
-            {"id": "manual-trigger", "type": "manual-trigger", "label": "Manual Trigger", "config": {}},
+            {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {}},
             {"id": "n1", "type": "send-email", "label": "Send Email", "config": {"from": "a@a.com", "to": "b@b.com", "subject": "hi"}},
-            {"id": "end_1", "type": "terminate", "label": "End Workflow", "config": {}}
+            {"id": "end_1", "type": "termination-node", "label": "End Workflow", "config": {}}
         ],
         "edges": [
-            {"id": "e1", "source_node_key": "manual-trigger", "target_node_key": "n1", "branch_type": "true"},
+            {"id": "e1", "source_node_key": "form-trigger", "target_node_key": "n1", "branch_type": "true"},
             {"id": "e2", "source_node_key": "n1", "target_node_key": "end_1", "is_default_branch": True}
         ]
     }
@@ -168,11 +168,11 @@ def test_validator_rejects_branch_type():
 
 def test_validator_rejects_invalid_edge_references():
     invalid_def = {
-        "trigger": {"type": "manual-trigger", "config": {}},
+        "trigger": {"type": "form-trigger", "config": {}},
         "nodes": [
-            {"id": "manual-trigger", "type": "manual-trigger", "label": "Manual Trigger", "config": {}},
+            {"id": "form-trigger", "type": "form-trigger", "label": "Form Trigger", "config": {}},
             {"id": "n1", "type": "send-email", "label": "Send Email", "config": {"from": "a@a.com", "to": "b@b.com", "subject": "hi"}},
-            {"id": "end_1", "type": "terminate", "label": "End Workflow", "config": {}}
+            {"id": "end_1", "type": "termination-node", "label": "End Workflow", "config": {}}
         ],
         "edges": [
             {"id": "e1", "source_node_key": "non_existent_node", "target_node_key": "n1"}
@@ -649,3 +649,18 @@ def test_request_validation_empty_or_short_prompt():
         AIWorkflowRequest(prompt="   ")
     req = AIWorkflowRequest(prompt="Valid prompt describing workflow")
     assert req.prompt == "Valid prompt describing workflow"
+
+def test_validator_rejects_non_form_triggers():
+    invalid_def = {
+        "trigger": {"type": "manual-trigger", "config": {}},
+        "nodes": [
+            {"id": "manual-trigger", "type": "manual-trigger", "label": "Manual Trigger", "config": {}},
+            {"id": "end_1", "type": "termination-node", "label": "End Workflow", "config": {}}
+        ],
+        "edges": [
+            {"id": "e1", "source_node_key": "manual-trigger", "target_node_key": "end_1", "is_default_branch": True}
+        ]
+    }
+    res = WorkflowValidator.validate_local(invalid_def)
+    assert res.is_publishable is False
+    assert any("Only 'form-trigger' is allowed" in err for err in res.errors)

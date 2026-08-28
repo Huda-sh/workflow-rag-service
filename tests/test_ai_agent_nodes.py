@@ -33,12 +33,14 @@ async def test_generate_text_service():
     req = AIGenerateRequest(
         prompt="Write a friendly follow-up email about the order",
         tenant_id="42",
-        tone="friendly"
+        tone="friendly",
+        output_variable="generated_email"
     )
     res = await service.generate_text(req)
     assert res.success is True
     assert res.content != ""
     assert res.provider is not None
+    assert res.output_variable == "generated_email"
 
 @pytest.mark.asyncio
 async def test_classify_text_service():
@@ -46,12 +48,14 @@ async def test_classify_text_service():
     req = AIClassifyRequest(
         text="I'd like a refund for my last order, it arrived damaged.",
         categories=["billing", "shipping", "product_defect", "general_inquiry"],
-        tenant_id="42"
+        tenant_id="42",
+        output_variable="category_result"
     )
     res = await service.classify_text(req)
     assert res.success is True
     assert res.classification == "shipping"
     assert res.confidence == 0.87
+    assert res.output_variable == "category_result"
 
 def test_api_key_authentication_enforcement():
     # Test missing/garbage API key returns 401 using real verify_api_key logic

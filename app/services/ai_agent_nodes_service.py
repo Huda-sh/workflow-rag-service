@@ -57,7 +57,8 @@ class AIAgentNodesService:
                 success=True,
                 content=content,
                 provider=provider_name,
-                documents_used=request.article_ids or []
+                documents_used=request.article_ids or [],
+                output_variable=request.output_variable
             )
         except Exception as e:
             logger.warning("AI text generation soft failure: %s", e)
@@ -66,6 +67,7 @@ class AIAgentNodesService:
                 content="",
                 provider="fallback",
                 documents_used=[],
+                output_variable=request.output_variable,
                 error=f"LLM provider error: {str(e)}"
             )
 
@@ -102,13 +104,15 @@ class AIAgentNodesService:
                         success=False,
                         classification=None,
                         confidence=0.0,
+                        output_variable=request.output_variable,
                         error=f"Unable to classify: result '{chosen}' is not in allowed categories"
                     )
 
             return AIClassifyResponse(
                 success=True,
                 classification=chosen,
-                confidence=confidence
+                confidence=confidence,
+                output_variable=request.output_variable
             )
         except Exception as e:
             logger.warning("AI classification soft failure: %s", e)
